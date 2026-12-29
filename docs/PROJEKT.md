@@ -2,7 +2,7 @@
 
 ## Stand
 - Version 1.4, am 2026-12-29 unverändert aus dem bisherigen Claude-Artifact übernommen.
-- Live-Adresse (GitHub Pages): https://bronko385.github.io/rampe-sued/
+- Live-Adresse (GitHub Pages): https://bronko385.github.io/rampe-sued/, aktiv sobald GitHub Pages in den Repository-Einstellungen auf `main` eingeschaltet ist.
 
 ## Spiel
 Isometrisches Aufbauspiel um ein Lager am Kanal: Aufträge und Großverträge annehmen, Regale stellen, Stapler und eigene Lkw kaufen, Autobahn, Gleis und Kai anschließen, zweiten Standort am Flughafen eröffnen. Modi: Gemütlich und Standard.
