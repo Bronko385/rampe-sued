@@ -7,11 +7,10 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" type="image/png" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@500;600;700&display=swap">
 <style>
-:root{--ink:#1b2030;--ink2:#2a3146;--pap:#fbf8f1;--line:#ddd5c5;--mut:#6a6f7e;--or:#ef6c2f;--ye:#f5bd2b;--gr:#1f8a5b;--rd:#c8372d;--te:#1f6f78;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px)}
+:root{--ink:#1b2030;--ink2:#2a3146;--pap:#fbf8f1;--line:#ddd5c5;--mut:#6a6f7e;--or:#ef6c2f;--ye:#f5bd2b;--gr:#1f8a5b;--rd:#c8372d;--te:#1f6f78;--t:env(safe-area-inset-top,0px);--g:0px;--b:max(0px,calc(env(safe-area-inset-bottom,0px) - var(--g)))}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#1b2030;position:fixed;inset:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-/* Vom Home-Bildschirm gestartet: iOS füllt den Schirm nur mit 100vh bis ganz unten */
-@media (display-mode:standalone),(display-mode:fullscreen){html,body{position:relative;inset:auto;height:100vh}}
+html.app{position:relative;inset:auto}
 body{color:var(--ink);color-scheme:light;font:600 14px/1.35 Barlow,system-ui,sans-serif}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:3px solid var(--ye);outline-offset:2px}
@@ -607,7 +606,7 @@ function place(){view.h=clamp(view.h,4.2,62);view.x=clamp(view.x,-14,82);view.z=
 const _v=()=>new THREE.Vector3(),rc=()=>new THREE.Raycaster();
 function ground(px,py){const r=rc();r.setFromCamera({x:px/innerWidth*2-1,y:1-py/innerHeight*2},cam);const o=r.ray.origin,d=r.ray.direction,t=-o.y/d.y;return{x:o.x+d.x*t,z:o.z+d.z*t}}
 function hitRack(px,py){const r=rc();r.setFromCamera({x:px/innerWidth*2-1,y:1-py/innerHeight*2},cam);let b=null,bd=1e9;for(const id in rackG){const q=rackG[id].children[0].geometry;q.boundingBox||q.computeBoundingBox();const bx=q.boundingBox.clone().translate(_v().set(OX*rackG[id].userData.k,0,0)),h=r.ray.intersectBox(bx,_v());if(h){const d=h.distanceTo(r.ray.origin);if(d<bd){bd=d;b=+id}}}return b}
-function screen(x,y,z){const v=_v().set(x,y,z).project(cam);return[(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]}
+function toScr(x,y,z){const v=_v().set(x,y,z).project(cam);return[(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]}
 function drawRack(id){kill(rackG[id]);delete rackG[id];const r=S.racks.find(q=>q.id===id);if(!r)return;const m=rackG[id]=rackGeo(r);m.userData.k=Sim.k;GRP[Sim.k].add(m)}
 function drawRacks(){for(const k in rackG)if(rackG[k].userData.k===Sim.k){kill(rackG[k]);delete rackG[k]}S.racks.forEach(r=>drawRack(r.id))}
 function resetGfx(){for(const t of[vehG,fleetG,forkG,rackG])for(const k in t){kill(t[k]);delete t[k]}siteStat.forEach(kill);siteStat=[];buildStatic();Sim.each(drawRacks)}
@@ -658,7 +657,7 @@ function draw(sec){frame++;const real=Math.min(sec,.1);
 <script>
 /* ===== Bedienung ===== */
 {
-const VERSION='1.4.1';
+const VERSION='1.4.2';
 const $=q=>document.querySelector(q),KEY='rampe-sued-1';
 const IC={box:'M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9',build:'M4 21V4M20 21V4M4 9h16M4 16h16M8 9V5h4v4M13 16v-4h4v4',tech:'M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 100 8 4 4 0 000-8',route:'M6 3v18M18 3v18M12 4v3M12 10.500v3M12 17v3',cash:'M4 20V10M10 20V4M16 20v-7M22 20H2',x:'M6 6l12 12M18 6L6 18',menu:'M4 7h16M4 12h16M4 17h16',flag:'M5 21V4h13l-3 4 3 4H5',lkw:'M2 6h12v10H2zM14 10h4l3 3v3h-7M6 19a2 2 0 100-4 2 2 0 000 4M17 19a2 2 0 100-4 2 2 0 000 4',zug:'M6 4h12v12H6zM6 10h12M8 20l2-4M16 20l-2-4',schiff:'M3 14h18l-3 6H6zM7 14V9h9v5M11 9V5',flug:'M3 13l7-2V5a2 2 0 014 0v6l7 2v2l-7-1v4l2 2H8l2-2v-4l-7 1z',map:'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14',van:'M2 7h12l5 4v5H2zM6 19a2 2 0 100-4 2 2 0 000 4M16 19a2 2 0 100-4 2 2 0 000 4',fork:'M4 17V9h6l3 8zM17 5v14h4M7 20a2 2 0 100-4 2 2 0 000 4M12 20a2 2 0 100-4 2 2 0 000 4',star:'M12 2l3 7 7 .6-5.300 4.700L18.400 22 12 17.900 5.600 22l1.700-7.700L2 9.600 9 9z',door:'M4 21V7l8-4 8 4v14M8 21v-9h8v9M8 16h8',hall:'M3 21V9l9-6 9 6v12zM8 21v-7h8v7',rot:'M20 11a8 8 0 10-2 6M20 4v7h-7',ok:'M5 13l5 5L20 6',cold:'M12 2v20M3 7l18 10M21 7L3 17',haz:'M12 3l10 18H2zM12 10v5M12 18v.100',in:'M12 3v12M7 10l5 5 5-5M4 21h16',out:'M12 15V3M7 8l5-5 5 5M4 21h16'};
 const ic=(n,c='')=>`<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
@@ -696,7 +695,7 @@ Sim.on={ui(){dirty=true},racks(){drawRacks();dirty=true},rack(id){drawRack(id)},
  raid(f){policeT=4;speed=0;hud();if(S.over)return;dialog('Zugriff!',`<p>Der Fahrer war von der Polizei. Ware beschlagnahmt, ${eu(f)} Strafe, ein Stern weg.</p><p>${S.mode==='relax'?'Die Herren vom Kanal melden sich vorerst nicht mehr.':'Beim nächsten Mal machen sie dir den Laden dicht.'}</p>`)},
  midnight(){save(true);dirty=true;if(S.ev){const e=EVENTS.find(q=>q.id===S.ev);toast(e.n+': '+e.d)}}};
 for(const k of['rescue','raid','goal','toast','shady','midnight','money','dock','frame','home','season']){const f=Sim.on[k];Sim.on[k]=(...a)=>{if(play)f(...a)}}
-function float(t,x,y,z){const e=document.createElement('div');e.className='fl';e.innerHTML='<span></span>';e.firstChild.textContent=t;const[a,b]=screen(x,y,z);if(a<-60||b<0||a>innerWidth+60||b>innerHeight)return;e.style.transform=`translate(${a-40}px,${b}px)`;$('#marks').append(e);setTimeout(()=>e.remove(),1900)}
+function float(t,x,y,z){const e=document.createElement('div');e.className='fl';e.innerHTML='<span></span>';e.firstChild.textContent=t;const[a,b]=toScr(x,y,z);if(a<-60||b<0||a>innerWidth+60||b>innerHeight)return;e.style.transform=`translate(${a-40}px,${b}px)`;$('#marks').append(e);setTimeout(()=>e.remove(),1900)}
 /* --- Kopf --- */
 let hs='';
 const sum=fn=>{let r=0;Sim.each(()=>r+=fn());return r},all=fn=>{const r=[];Sim.each(k=>r.push(...fn(k)));return r},
@@ -816,7 +815,7 @@ addEventListener('pointerdown',()=>down=1,true);for(const x of['pointerup','poin
 document.addEventListener('gesturestart',e=>e.preventDefault());document.addEventListener('dblclick',e=>e.preventDefault());
 /* --- Finger und Maus auf dem Spielfeld --- */
 const cv=$('#cv'),pt=new Map();let mvd=0,grab=null,pin=0,dragG=0;
-cv.addEventListener('pointerdown',e=>{try{cv.setPointerCapture(e.pointerId)}catch(q){}pt.set(e.pointerId,[e.clientX,e.clientY]);mvd=0;anim=null;const g=ground(e.clientX,e.clientY);grab=g;dragG=0;if(place_&&pt.size===1){const cx=place_.x+(place_.r?.5:1),cz=place_.z+(place_.r?1:.5),s=screen(cx+OX*place_.k,.9,cz);if(Math.hypot(s[0]-e.clientX,s[1]-e.clientY)<62)dragG=1}if(pt.size===2){const[a,b]=[...pt.values()];pin=Math.hypot(a[0]-b[0],a[1]-b[1]);mvd=99;dragG=0}});
+cv.addEventListener('pointerdown',e=>{try{cv.setPointerCapture(e.pointerId)}catch(q){}pt.set(e.pointerId,[e.clientX,e.clientY]);mvd=0;anim=null;const g=ground(e.clientX,e.clientY);grab=g;dragG=0;if(place_&&pt.size===1){const cx=place_.x+(place_.r?.5:1),cz=place_.z+(place_.r?1:.5),s=toScr(cx+OX*place_.k,.9,cz);if(Math.hypot(s[0]-e.clientX,s[1]-e.clientY)<62)dragG=1}if(pt.size===2){const[a,b]=[...pt.values()];pin=Math.hypot(a[0]-b[0],a[1]-b[1]);mvd=99;dragG=0}});
 cv.addEventListener('pointermove',e=>{if(!pt.has(e.pointerId))return;const o=pt.get(e.pointerId);mvd+=Math.hypot(e.clientX-o[0],e.clientY-o[1]);const old=[...pt.values()];const m0=old.reduce((a,p)=>[a[0]+p[0]/old.length,a[1]+p[1]/old.length],[0,0]);pt.set(e.pointerId,[e.clientX,e.clientY]);const nw=[...pt.values()],m1=nw.reduce((a,p)=>[a[0]+p[0]/nw.length,a[1]+p[1]/nw.length],[0,0]);
  if(mvd<8)return;
  if(dragG&&pt.size===1){const g=ground(e.clientX,e.clientY-34);toTile(g);return}
@@ -830,13 +829,13 @@ addEventListener('keydown',e=>{if(!play)return;const k=e.key;if(k===' '&&e.targe
 /* --- Marken --- */
 const mk={};
 function marks(){const box=$('#marks'),seen={},far=view.h>28;if(play&&!far)Sim.each(site=>S.veh.forEach(v=>{if(v.st!=='dock'&&v.st!=='queue')return;const c=S.cons.find(q=>q.id===v.con),m=vehG[v.id];if(!c||!m)return;let x=m.position.x,y=2.6,z=m.position.z;if(v.st==='queue'&&(v.kind==='flug'||v.kind==='schiff'||v.kind==='zug'))return;if(v.kind==='flug')y=5;else if(v.kind==='zug')z=9;else if(v.kind==='schiff'){y=3;x=6}
-  const[a,b]=screen(x+OX*site,y,z);if(a<-50||a>innerWidth+50||b<-20||b>innerHeight+20)return;
+  const[a,b]=toScr(x+OX*site,y,z);if(a<-50||a>innerWidth+50||b<-20||b>innerHeight+20)return;
   seen[v.id]=1;let e=mk[v.id];if(!e){e=mk[v.id]=document.createElement('button');e.dataset.a='vp:'+c.id;box.append(e)}
   const inn=v.dir==='in'?c.n-(c.i-S.forks.filter(f=>f.job&&f.job.con===c.id&&f.st==='get').reduce((a,f)=>a+f.job.sl.length,0)):c.o;const bad=c.full&&v.dir==='in'||S.t>c.due;
   const h=ic(v.dir==='in'?'in':'out')+(v.st==='queue'?'wartet':v.dir==='in'?(c.full?'kein Platz':'noch '+inn):inn+'/'+c.n),k='mk'+(c.prio?' pr':'')+(bad?' bad':'');if(e._h!==h){e.innerHTML=h;e._h=h}if(e.className!==k)e.className=k;
   e.style.transform=`translate(${Math.round(a)}px,${Math.round(b)}px) translate(-50%,-50%)`}));
  /* Überblick: ein Schild je Halle statt vieler kleiner Marken */
- if(play&&far)Sim.each(k=>{const id='s'+k;seen[id]=1;let e=mk[id];if(!e){e=mk[id]=document.createElement('button');e.className='mk big';e.dataset.a='site:'+k;box.append(e)}let c=0,b=0;S.racks.forEach(r=>{c+=Sim.capOf(r);b+=r.s.filter(Boolean).length});const w=S.cons.filter(q=>q.full&&q.st==='in'||S.t>q.due).length,h=`${ic(k?'flug':'hall')}<span>${nm(k)}<small>${c?Math.round(b/c*100):0} % voll${w?', '+w+' Problem'+(w>1?'e':''):''}</small></span>`;if(e._h!==h){e.innerHTML=h;e._h=h}const[a,y]=screen(9+OX*k,6,5);e.style.transform=`translate(${Math.round(clamp(a,75,innerWidth-80))}px,${Math.round(y)}px) translate(-50%,-100%)`});
+ if(play&&far)Sim.each(k=>{const id='s'+k;seen[id]=1;let e=mk[id];if(!e){e=mk[id]=document.createElement('button');e.className='mk big';e.dataset.a='site:'+k;box.append(e)}let c=0,b=0;S.racks.forEach(r=>{c+=Sim.capOf(r);b+=r.s.filter(Boolean).length});const w=S.cons.filter(q=>q.full&&q.st==='in'||S.t>q.due).length,h=`${ic(k?'flug':'hall')}<span>${nm(k)}<small>${c?Math.round(b/c*100):0} % voll${w?', '+w+' Problem'+(w>1?'e':''):''}</small></span>`;if(e._h!==h){e.innerHTML=h;e._h=h}const[a,y]=toScr(9+OX*k,6,5);e.style.transform=`translate(${Math.round(clamp(a,75,innerWidth-80))}px,${Math.round(y)}px) translate(-50%,-100%)`});
  for(const k in mk)if(!seen[k]){mk[k].remove();delete mk[k]}}
 /* --- Ablauf --- */
 let last=0,acc=0,sv=0,ovr=0;
@@ -860,6 +859,11 @@ function boot(){if(!window.THREE){$('#modal').innerHTML='<div class="modal"><div
 if('serviceWorker'in navigator&&document.querySelector('link[rel=manifest]')&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save(true)});addEventListener('pagehide',()=>save());
 window.__t={A,start,get S(){return S},ghost:()=>place_,setSpeed(v){speed=v}};
+/* Vom Home-Bildschirm gestartet lässt iOS unten einen Streifen frei, solange das Dokument kürzer als der Schirm ist.
+   Bleibt er trotzdem, zählt er als Abstand zum Home-Strich, damit die Leiste nicht zu hoch sitzt. */
+function fit(){if(!navigator.standalone)return;const e=document.documentElement,p=innerHeight>innerWidth,g=p?screen.height-document.body.getBoundingClientRect().height:0;
+ e.classList.add('app');e.style.minHeight=p?screen.height+'px':'';e.style.setProperty('--g',(g>0&&g<100?g:0)+'px')}
+fit();addEventListener('resize',fit);[300,1000,2500].forEach(t=>setTimeout(fit,t));
 boot();
 }
 
