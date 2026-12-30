@@ -111,6 +111,8 @@ h3{font:800 18px 'Barlow Condensed',sans-serif;margin:14px 0 2px}
 #build{bottom:max(10px,calc(var(--b) - 6px))}
 @media(min-width:820px){#sheet{height:auto;bottom:70px;border-radius:16px;max-height:calc(100% - 226px)}#sheet header{padding-top:8px}#grip{display:none}#tabs{padding:4px 6px}#build{bottom:10px}}
 @media(max-height:480px) and (orientation:landscape){#sheet{height:auto;max-height:none;top:0;bottom:54px;border-radius:16px 0 0 0}#sheet header{padding-top:8px}#grip{display:none}}
+.rk{display:flex;gap:10px;align-items:center;margin:2px 0 9px;color:var(--ink)}.rk>svg{width:34px;height:34px;color:var(--or);flex:none}.rk>div{flex:1}.rk .n{display:flex;align-items:baseline;gap:8px}.rk b{font:800 21px/1 'Barlow Condensed',sans-serif}.rk em{font-style:normal;margin-left:auto;font-size:12.5px;color:var(--mut)}.rk .bar{margin:4px 0 3px}.rk .bar i{background:var(--or)}.rk small{font-size:12.5px;color:var(--mut);font-weight:500}
+.pj .h small{font:600 12px Barlow,sans-serif;background:var(--ye);border-radius:5px;padding:2px 7px}.pj .g strong{font-weight:700}.sg{display:flex;gap:4px;padding:9px 10px 0}.sg span{flex:1;height:9px;border-radius:4px;background:#e6dfcf;overflow:hidden}.sg i{display:block;height:100%;background:var(--te)}.nd{color:var(--ink);font-weight:600}
 </style></head><body>
 <canvas id="cv" aria-label="Spielfeld"></canvas>
 <div id="marks"></div>
@@ -166,6 +168,10 @@ const CLIENTS=[
  {id:'karl',s:3,n:'Konsolen-Karl',k:'elektro',rep:3.3,col:'#23262f',r:['autobahn','bahn','hafen']},
  {id:'spiel',s:3,n:'Spielwaren Kreisel',k:'stueck',rep:3.7,col:'#e8a21c',r:['bahn','hafen']},
  {id:'kleb',s:1,n:'Klebstoff Pappmeier',k:'chemie',rep:3.9,col:'#4d8f2f',r:['bahn','hafen']},
+ {id:'zelt',pj:'volks',s:1,n:'Festzelt Krügla',k:'frisch',rep:0,col:'#c98a1b',r:['stadt','autobahn']},
+ {id:'wirt',pj:'volks',s:2,n:'Goldener Karpfen',k:'frisch',rep:0,col:'#7d3f2a',r:['stadt','autobahn']},
+ {id:'karus',pj:'volks',s:0,n:'Karussell Drehwurm',k:'sperr',rep:0,col:'#c23f7e',r:['stadt','autobahn']},
+ {id:'klin',pj:'klinik',eil:1,s:-1,n:'Klinikum am Kanal',k:'frisch',rep:0,col:'#2a9d8f',r:['stadt']},
  {id:'orchi',o:1,s:0,n:'Orchideen Nachtblüte',k:'frisch',rep:0,col:'#b05bb8',r:['stadt','autobahn']},
  {id:'flugs',o:1,s:2,n:'Flugs Ersatzteile',k:'stueck',rep:0,col:'#2d6fd1',r:['stadt','autobahn']},
  {id:'chip',o:1,s:3,n:'Chipwerk Frankonia',k:'elektro',rep:0,col:'#1d9c8b',r:['stadt','autobahn']},
@@ -224,6 +230,15 @@ const GOALS=[
  {h:'Aufträge am Flughafen annehmen',n:'Verlade 300 Paletten ins Flugzeug',p:s=>[s.st.luft,300],f:s=>s.st.luft>=300,r:60000},
  {h:'Am Flughafen: Bauen, Halle zweimal erweitern',n:'Baue auch am Flughafen das Logistikzentrum',f:s=>!!s.sites[1]&&s.sites[1].stage>=3,r:80000},
  {h:'Kasse zeigt den Tagesgewinn',n:'Verdiene 180.000 € an einem Tag',f:s=>s.st.best>=180000,r:150000}];
+/* Stadtprojekte: drei Raten, dazwischen zählt jede pünktliche passende Lieferung. m = was ein Auftrag dafür zählt, x/z = Bauplatz auf der Karte */
+const PROJ={
+ volks:{n:'Volksfest versorgen',ic:'flag',cost:240000,need:180,u:'Paletten Kühlware',g:'Drei neue Gastronomie-Kunden rufen an.',x:28.5,z:5.5,m:c=>c.k==='frisch'?c.n:0},
+ hafen:{n:'Kanalhafen ausbauen',ic:'schiff',cost:450000,need:100,u:'Paletten Sperrgut',g:'Zwei Schiffe gleichzeitig, mehr Schiffsaufträge.',x:-9,z:1,pre:'hafen',vor:'nach Kai',m:c=>c.k==='sperr'?c.n:0},
+ klinik:{n:'Klinikum bauen',ic:'plus',cost:600000,need:30,u:'pünktliche Lieferungen Kühlware oder Gefahrgut',g:'Eilaufträge: kurze Lagerzeit, doppelter Preis.',x:1,z:-19,m:c=>c.k==='frisch'||c.k==='chemie'?1:0},
+ bahn2:{n:'Neue Landebahn',ic:'flug',cost:900000,need:400,u:'Paletten Luftfracht',g:'Größere Flugzeuge mit bis zu 28 Paletten.',x:50,z:-22,pre:'flug',vor:'nach Flughafen',m:c=>c.route==='flug'||c.out==='flug'?c.n:0}};
+const PREP=4,PHASE=['Fundament','Rohbau','Ausbau'];
+/* Rang: bewegte Paletten und fertige Stadtprojekte */
+const RANKS=[['Schuppen',0,0],['Lagerhaus',250,0],['Stadtlager',1000,0],['Umschlagplatz',2500,0],['Großlager',4500,1],['Drehkreuz',7000,2],['Frankenlager',10000,4]];
 const DIRS=[[1,0],[-1,0],[0,1],[0,-1]];
 let S=null;
 const rnd=(a,b)=>a+Math.random()*(b-a),ri=(a,b)=>Math.floor(rnd(a,b+1)),pick=a=>a[Math.floor(Math.random()*a.length)],clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -238,15 +253,41 @@ const Sim={
  view(k){Sim.use(k);S.cur=k},
  on:{},emit(e,...a){(Sim.on[e]||(()=>{}))(...a)},
  init2(s){if(!s.sites){s.sites=[null];s.cur=0;s.autoMove=1}for(const k of['kombi','luft'])s.st[k]=s.st[k]||0;s.fleet=s.fleet||[];s.frames=s.frames||[];s.fo=s.fo||null;s.nextF=s.nextF||0;s.paid=s.paid||[];if(s.autoOwn===undefined)s.autoOwn=1;for(const k of['tours','frames','fperf'])s.st[k]=s.st[k]||0},
- migrate(s){if(s.v>=4)return 0;if(s.v===3){s.v=4;return 3}if(s.v===2){Sim.init2(s);s.v=4;return 2}const neu=['Kaufe deinen ersten eigenen Lkw','Schließe einen Großvertrag ab','Fahre 10 eigene Touren','Erfülle einen Großvertrag ohne Verspätung'];const alt=GOALS.slice(0,-8).filter(g=>!neu.includes(g.n));s.paid=alt.slice(0,s.goal).map(g=>g.n);s.goal=0;Sim.init2(s);s.v=4;return 1},
+ migrate(s){if(s.v>=5)return 0;const up=s.v<4?Sim.migrate4(s):4;s.pd={};s.proj=null;s.rang=Sim.rank(s);s.v=5;return up},
+ migrate4(s){if(s.v===3){s.v=4;return 3}if(s.v===2){Sim.init2(s);s.v=4;return 2}const neu=['Kaufe deinen ersten eigenen Lkw','Schließe einen Großvertrag ab','Fahre 10 eigene Touren','Erfülle einen Großvertrag ohne Verspätung'];const alt=GOALS.slice(0,-8).filter(g=>!neu.includes(g.n));s.paid=alt.slice(0,s.goal).map(g=>g.n);s.goal=0;Sim.init2(s);s.v=4;return 1},
  fresh(mode){
-  Sim.k=0;Sim.blks={};S={v:4,mode,t:7*H,cash:mode==='relax'?6500:4500,loan:0,rescued:0,rep:.3,stage:0,docks:1,racks:[],forks:[],routes:{stadt:1},tech:{},cons:[],offers:[],xp:{},heat:4,raids:0,cut:0,ev:null,goal:0,nextOffer:7*H+5,uid:1,
+  Sim.k=0;Sim.blks={};S={v:5,pd:{},proj:null,rang:0,mode,t:7*H,cash:mode==='relax'?6500:4500,loan:0,rescued:0,rep:.3,stage:0,docks:1,racks:[],forks:[],routes:{stadt:1},tech:{},cons:[],offers:[],xp:{},heat:4,raids:0,cut:0,ev:null,goal:0,nextOffer:7*H+5,uid:1,
    today:{},hist:[],st:{acc:0,stored:0,done:0,late:0,fail:0,best:0,pal:0},over:null,noshady:4*DAY};Sim.init2(S);
   Sim.addRack('regal',12,11,0);Sim.addRack('regal',14,11,0);Sim.addFork();
   Sim.map();
   const c=CLIENTS[0];S.offers.push(Sim.mk(c,'stadt',4,S.t+H*1.5,1));S.offers[0].exp=S.t+20*H;
   Sim.offer();return S},
  load(s){const up=Sim.migrate(s);S=s;Sim.k=S.cur;Sim.blks={};S.forks.forEach(f=>{f.path=f.path||[]});Sim.map();GOALS.slice(0,S.goal).forEach(g=>{if(!S.paid.includes(g.n))S.paid.push(g.n)});S.goal=0;Sim.goals();return up},
+ /* --- Stadtprojekte und Rang --- */
+ pdone(s=S){return Object.keys(s.pd).length},
+ rank(s=S){let i=0;while(RANKS[i+1]&&s.st.pal>=RANKS[i+1][1]&&Sim.pdone(s)>=RANKS[i+1][2])i++;return i},
+ rankUp(){const r=Sim.rank();if(r>S.rang)Sim.emit('rank',RANKS[r][0]);S.rang=r},
+ rate(k){return PROJ[k].cost/3},
+ pgoal(p){return Math.round(PROJ[p.k].need*p.paid/3)},
+ pdue(){const p=S.proj;return!!p&&p.paid<3&&p.got>=Sim.pgoal(p)},
+ pstep(k){return S.pd[k]?4:S.proj&&S.proj.k===k?S.proj.paid:0},
+ pfree(k){const r=PROJ[k].pre;return!r||(r==='flug'?S.sites.length>1:!!Sim.with(0,()=>S.routes[r]))},
+ /* Sterne braucht nur das erste Projekt, danach bremst ein schlechter Tag nicht mehr */
+ pstar(){return S.rep>=PREP||Sim.pdone()>0},
+ pcan(k){return!S.proj&&!S.pd[k]&&Sim.pstar()&&Sim.pfree(k)},
+ payProj(k){if(!S.proj){if(!Sim.pcan(k))return!Sim.pstar()?'Dafür brauchst du mehr Sterne':'Das geht noch nicht';if(S.cash<Sim.rate(k))return'Nicht genug Geld';S.proj={k,paid:0,got:0}}
+  else if(!Sim.pdue())return'Erst fehlen noch Lieferungen';const p=S.proj;if(S.cash<Sim.rate(p.k))return'Nicht genug Geld';Sim.pay(Sim.rate(p.k),'bau');p.paid++;Sim.emit('proj',p.k,0)},
+ pcount(c){const p=S.proj;if(!p||Sim.pdue())return;const n=PROJ[p.k].m(c);if(!n)return;p.got=Math.min(Sim.pgoal(p),p.got+n);if(p.got<Sim.pgoal(p))return;
+  if(p.paid<3){Sim.emit('prate',p);return}S.pd[p.k]=1;S.proj=null;Sim.reward(p.k);Sim.emit('proj',p.k,1);Sim.rankUp()},
+ /* Zur Fertigstellung liegt gleich ein Auftrag der neuen Art auf dem Tisch */
+ reward(k){const can=c=>Sim.cap(CARGO[c.k].rack)>=20&&(!CARGO[c.k].need||S.tech[CARGO[c.k].need]);Sim.with(k==='bahn2'?1:0,()=>{
+  if(k==='volks')S.offers.push(Sim.mk(CLIENTS.find(c=>c.id==='zelt'),'stadt',ri(4,8),S.t+rnd(3,8)*H,ri(1,2)));
+  else if(k==='klinik')Sim.eil();
+  else if(k==='hafen'){const c=CLIENTS.filter(c=>c.r.includes('hafen')&&c.rep<=S.rep&&can(c))[0];if(c)S.offers.push(Sim.mk(c,'hafen',20,S.t+rnd(3,8)*H,2))}
+  else{const c=CLIENTS.filter(c=>c.o&&can(c))[0];if(c)Sim.air(c,1)}})},
+ eil(){const ks=['frisch','chemie'].filter(k=>Sim.cap(CARGO[k].rack));if(!ks.length)return 0;const c={...CLIENTS.find(q=>q.eil),k:pick(ks)},o=Sim.mk(c,'stadt',ri(3,8),S.t+rnd(2.5,5)*H,rnd(.25,.5));o.pay*=2;o.eil=1;S.offers.push(o);Sim.emit('ui');return 1},
+ /* Kunden, die am aktiven Standort anrufen können */
+ calls(c){return(c.o||0)===Sim.k&&!c.eil&&(!c.pj||!!S.pd[c.pj])},
  id(){return S.uid++},
  hall(){const g=STAGES[S.stage];return{x0:GW-g.w,z0:GD-g.d,w:g.w,d:g.d}},
  inHall(x,z){const h=Sim.hall();return x>=h.x0&&x<GW&&z>=h.z0&&z<GD},
@@ -291,17 +332,17 @@ const Sim={
   return{id:Sim.id(),client:c.id,k:c.k,route,n,tin,tout,due:tout+Math.max(3.5*H,n*(n>14?16:28)),pay:Math.round(p/10)*10,exp:Math.min(S.t+ri(9,16)*H,tin-20),st:'offer',i:0,o:0,dock:-1,prio:0,sea:sz,...x}},
  lvl(id){return Math.min(5,Math.floor((S.xp[id]||0)/3))},
  offer(){const max=S.tech.dispo?7:5;if(S.offers.filter(o=>!o.shady).length>=max)return;
-  if(S.sites.length>1&&Math.random()<.22&&Sim.kombi())return;
-  const ok=CLIENTS.filter(c=>(c.o||0)===Sim.k&&c.rep<=S.rep+.02&&c.r.some(r=>S.routes[r]));
+  if(S.sites.length>1&&Math.random()<.22&&Sim.kombi())return;if(S.pd.klinik&&Math.random()<.1&&Sim.eil())return;
+  const ok=CLIENTS.filter(c=>Sim.calls(c)&&c.rep<=S.rep+.02&&c.r.some(r=>S.routes[r]));
   const w=ok.map(c=>{const g=CARGO[c.k];return Sim.cap(g.rack)&&(!g.need||S.tech[g.need])?6:.8}).map((w,i)=>w*[1,3,2][Sim.seaOf(ok[i])]);
   let q=Math.random()*w.reduce((a,b)=>a+b,0),i=0;while((q-=w[i])>0)i++;const c=ok[i],rs=c.r.filter(r=>S.routes[r]);
-  const rw=rs.map(r=>({stadt:1,autobahn:1.5,bahn:1.2,hafen:1.2})[r]);let u=Math.random()*rw.reduce((a,b)=>a+b,0),j=0;while((u-=rw[j])>0)j++;
+  const rw=rs.map(r=>({stadt:1,autobahn:1.5,bahn:1.2,hafen:S.pd.hafen?2.6:1.2})[r]);let u=Math.random()*rw.reduce((a,b)=>a+b,0),j=0;while((u-=rw[j])>0)j++;
   if(Sim.k===1&&Math.random()<.8)return Sim.air(c);
   const R=ROUTES[rs[j]],cp=Sim.cap(CARGO[c.k].rack)||8;let n=ri(R.min,R.max);if(R.veh==='lkw')n=Math.min(n,Math.max(R.min,Math.ceil(cp*.7)));if(c.k==='sperr')n=Math.max(2,Math.ceil(n*.6));
   let tin=S.t+rnd(2.5,18)*H;const hr=(tin%DAY)/H;if(R.veh==='lkw'&&(hr<6||hr>20))tin+=((hr<6?6:30)-hr)*H+rnd(0,3)*H;
   S.offers.push(Sim.mk(c,rs[j],n,tin,Sim.seaOf(c)===2?ri(4,6):c.k==='frisch'?ri(1,2):ri(1,4)));Sim.emit('ui')},
  /* --- Großverträge: feste Serie, alle Lieferungen sind sofort im Lagerplan --- */
- frameOffer(){const ok=CLIENTS.filter(c=>(c.o||0)===Sim.k&&c.rep<=S.rep&&Sim.cap(CARGO[c.k].rack)&&(!CARGO[c.k].need||S.tech[CARGO[c.k].need])&&!S.frames.some(f=>f.client===c.id));if(!ok.length)return;
+ frameOffer(){const ok=CLIENTS.filter(c=>Sim.calls(c)&&c.rep<=S.rep&&Sim.cap(CARGO[c.k].rack)&&(!CARGO[c.k].need||S.tech[CARGO[c.k].need])&&!S.frames.some(f=>f.client===c.id));if(!ok.length)return;
   const c=pick(ok),r=pick(c.r.filter(r=>S.routes[r]).concat(S.routes[c.r[0]]?[]:[]));if(!r)return;const R=ROUTES[r],cp=Sim.cap(CARGO[c.k].rack);let n=ri(R.min+1,Math.max(R.min+1,Math.min(R.max,Math.round(cp*.4))));n=Math.max(2,Math.min(n,cp));
   const gap=ri(2,3),count=ri(4,6),t0=Math.floor(S.t/DAY)*DAY+(gap>2?2:1)*DAY+ri(7,14)*H,q=Sim.mk(c,r,n,t0,gap-1,1),each=Math.round(q.pay*1.05/10)*10;
   S.fo={id:Sim.id(),client:c.id,k:c.k,route:r,n,t0,gap,count,each,bonus:Math.round(each*count*.25/50)*50,exp:Math.min(S.t+20*H,t0-2*H)};Sim.emit('frame')},
@@ -327,12 +368,12 @@ const Sim={
    else if(f.st==='heim'){f.p+=dt/(f.east?70:34);if(f.p>=1)f.st='frei'}
    else if(f.st==='werk'&&S.t>=f.back){f.st='frei';f.cond=100;f.back=0;Sim.emit('ui')}}},
  /* Luftfracht: per Lkw rein und per Flugzeug raus, oder umgekehrt */
- air(c){const cp=Sim.cap(CARGO[c.k].rack)||8,F=ROUTES.flug,n=Math.max(4,Math.min(ri(F.min,16),Math.ceil(cp*.7))),lk=n>8?'autobahn':'stadt',inn=Math.random()<.4;
+ air(c,big){const cp=Sim.cap(CARGO[c.k].rack)||8,F=ROUTES.flug,n=Math.max(4,Math.min(big?ri(20,28):ri(F.min,S.pd.bahn2?28:16),Math.ceil(cp*.7))),lk=n>8?'autobahn':'stadt',inn=Math.random()<.4;
   S.offers.push(Sim.mk(c,inn?'flug':lk,c.k==='sperr'?Math.max(2,Math.ceil(n*.6)):n,S.t+rnd(2.5,12)*H,rnd(.5,1.3),0,{out:inn?lk:'flug'}));Sim.emit('ui')},
  /* Kombi: kommt an einem Standort an und verlässt uns am anderen */
  kombi(){const to=1-Sim.k,can=c=>{const g=CARGO[c.k];return Sim.cap(g.rack)>=8&&(!g.need||S.tech[g.need])&&Sim.with(to,()=>Sim.cap(g.rack)>=8)};
   const big=Sim.k?['flug']:['bahn','hafen','autobahn'].filter(r=>S.routes[r]),outs=Sim.k?['bahn','hafen'].filter(r=>Sim.with(0,()=>S.routes[r])):['flug'];if(!big.length||!outs.length)return 0;
-  const cs=CLIENTS.filter(c=>c.k!=='sperr'&&c.rep<=S.rep&&can(c));if(!cs.length)return 0;const c=pick(cs),cp=Math.min(Sim.cap(CARGO[c.k].rack),Sim.with(to,()=>Sim.cap(CARGO[c.k].rack))),n=clamp(ri(8,16),4,Math.ceil(cp*.6));
+  const cs=CLIENTS.filter(c=>c.k!=='sperr'&&!c.pj&&c.rep<=S.rep&&can(c));if(!cs.length)return 0;const c=pick(cs),cp=Math.min(Sim.cap(CARGO[c.k].rack),Sim.with(to,()=>Sim.cap(CARGO[c.k].rack))),n=clamp(ri(8,16),4,Math.ceil(cp*.6));
   S.offers.push(Sim.mk(c,pick(big),n,S.t+rnd(3,16)*H,ri(2,3),0,{out:pick(outs),via:to,kom:1}));Sim.emit('ui');return 1},
  shady(){const n=ri(3,5),day=Math.floor(S.t/DAY)*DAY;const tin=day+22*H;
   S.offers.unshift({id:Sim.id(),shady:1,client:'',k:'heikel',route:'stadt',n,tin,tout:day+DAY+6*H,due:day+DAY+11*H,pay:Math.round((1800+S.stage*2600+S.rep*500)*rnd(.9,1.2)/50)*50,exp:tin-30,st:'offer',i:0,o:0,dock:-1,prio:0});Sim.emit('shady')},
@@ -362,10 +403,10 @@ const Sim={
  dockTiles(v){if(v.kind==='zug')return[[GW-1,14],[GW-1,11]];if(v.kind==='schiff'||v.kind==='flug')return[[8,1],[10,1]];return[[16-3*v.dock,GD-1]]},
  done(v,c){v.st='leave';v.p=0;
   if(v.mv&&v.dir==='out')Sim.moved(v,c);
-  else if(v.dir==='in'){c.st='stored';if(v.mv)Sim.release(v);else{S.st.stored++;S.st.pal+=c.n}}
+  else if(v.dir==='in'){c.st='stored';if(v.mv)Sim.release(v);else{S.st.stored++;S.st.pal+=c.n;Sim.rankUp()}}
   else{const late=S.t-c.due;c.st='done';
    if(c.shady){Sim.earn(c.pay,'krumm');S.heat+=9;Sim.emit('money',c.pay,v)}
-   else{let p=c.pay-c.adv;if(late>0){p-=c.pay*.4*(S.tech.police?.5:1);Sim.rep(-.12);S.st.late++;Sim.emit('toast',Sim.cn(c)+': verspätet, Abzug in Rechnung gestellt.','bad')}else{Sim.rep(.075);S.st.done++;S.xp[c.client]=(S.xp[c.client]||0)+1}
+   else{let p=c.pay-c.adv;if(late>0){p-=c.pay*.4*(S.tech.police?.5:1);Sim.rep(-.12);S.st.late++;Sim.emit('toast',Sim.cn(c)+': verspätet, Abzug in Rechnung gestellt.','bad')}else{Sim.rep(.075);S.st.done++;S.xp[c.client]=(S.xp[c.client]||0)+1;Sim.pcount(c)}
     p=Math.round(p);Sim.earn(p,'auftrag');Sim.emit('money',p,v)}
    if(v.kind==='flug')S.st.luft+=c.n;if(c.kom&&late<=0)S.st.kombi++;
    S.cons=S.cons.filter(q=>q!==c);if(v.own)Sim.depart(v,c);if(c.fr)Sim.frameStep(c,late<=0)}
@@ -374,9 +415,11 @@ const Sim={
  rep(d){if(d>0)d*=S.rep<2?1:S.rep<3.5?.7:.45;S.rep=clamp(S.rep+d,0,5)},
  raid(v,c){S.raids++;const f=S.mode==='relax'?.3:.55;const fine=Math.max(500,Math.round(S.cash*f));Sim.pay(fine,'strafe');Sim.rep(-1);S.heat=4;S.noshady=S.t+8*DAY;S.cons=S.cons.filter(q=>q!==c);v.st='leave';v.p=0;v.police=1;
   if(S.mode!=='relax'&&S.raids>=2){S.over='razzia'}Sim.emit('raid',fine)},
+ /* Mit zwei Liegeplätzen fährt immer nur ein Schiff, damit sich keine begegnen */
+ sails(v){return S.veh.some(o=>o!==v&&o.kind==='schiff'&&(o.st==='arrive'||o.st==='leave'&&o.p>0&&o.p<1))},
  vehicles(dt){const occ=new Set(S.veh.filter(v=>v.dock!==null&&v.st!=='queue'&&!(v.st==='leave'&&v.p>.45)).map(v=>v.dock));
   for(const v of S.veh){const c=S.cons.find(q=>q.id===v.con);
-   if(v.st==='queue'){let ds=v.kind==='zug'?['z']:v.kind==='schiff'?['s']:v.kind==='flug'?['f']:[...Array(S.docks).keys()];
+   if(v.st==='queue'){let ds=v.kind==='zug'?['z']:v.kind==='schiff'?(!S.pd.hafen?['s']:Sim.sails(v)?[]:v.dir==='in'?['s','s2']:['s2','s']):v.kind==='flug'?['f']:[...Array(S.docks).keys()];
     if(c&&c.dock>=0&&c.dock<S.docks&&v.kind==='lkw')ds=[c.dock];
     else if(v.kind!=='zug'&&v.kind!=='schiff'&&v.kind!=='flug'){/* möglichst nah an der Ware andocken */
      const k=c&&CARGO[c.k].rack;let ax=0,an=0;S.racks.forEach(r=>{if(v.dir==='in'?r.kind===k&&r.s.filter(Boolean).length<Sim.capOf(r):r.s.some(q=>q&&q.c===v.con)){ax+=r.x;an++}});ax=an?ax/an:14;ds.sort((a,b)=>Math.abs(16-3*a-ax)-Math.abs(16-3*b-ax))}
@@ -384,7 +427,7 @@ const Sim={
     else if(c)c.wait=1}
    else if(v.st==='arrive'){v.p+=dt/(v.kind==='lkw'||v.kind==='van'?(v.own&&!v.mv&&Sim.k||v.own&&v.mv&&v.dir==='out'&&Sim.k?80:v.mv&&v.dir==='in'?48:34):60);if(v.p>=1){v.p=1;v.st='dock';v.t0=S.t;Sim.emit('dock',v);
      if(v.kind==='van'&&v.dir==='out'&&Math.random()*100<Sim.risk())Sim.raid(v,c)}}
-   else if(v.st==='leave'){v.p+=dt/(v.kind==='lkw'||v.kind==='van'?(v.p<.45?30:v.mv?80:42):60);if(v.p>=1)v.dead=1}
+   else if(v.st==='leave'){if(v.kind==='schiff'&&!v.p&&S.pd.hafen&&Sim.sails(v))continue;v.p+=dt/(v.kind==='lkw'||v.kind==='van'?(v.p<.45?30:v.mv?80:42):60);if(v.p>=1)v.dead=1}
    else if(v.st==='dock'&&c){
     if(v.dir==='in'){if(c.i>=c.n&&!S.forks.some(f=>f.job&&f.job.v===v.id))Sim.done(v,c);
      else if(S.t-v.t0>18*H){/* kein Platz: Auftrag platzt */S.racks.forEach(r=>r.s=r.s.map(q=>q&&q.c===c.id?null:q));S.forks.forEach(f=>{if(f.job&&f.job.con===c.id){f.job=null;f.load=[];f.path=[];f.st='idle'}});S.cons=S.cons.filter(q=>q!==c);S.cash-=c.adv||0;if(v.mv)Sim.release(v);if(c.fr)Sim.frameStep(c,0);Sim.rep(-.35);S.st.fail++;v.st='leave';v.p=0;Sim.emit('racks');Sim.emit('toast',Sim.cn(c)+' ist wieder abgefahren: kein Lagerplatz frei. Anzahlung zurück.','bad')}}
@@ -492,7 +535,7 @@ class Geo{
   if(this.l.length){const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute(this.l,3));G.add(new THREE.LineSegments(q,LMAT))}return G}
 }
 const OX=40;/* Abstand Flughafen zu Süd auf der gemeinsamen Straße */
-let vOff=0,GRP=[],siteStat=[],shE=0,MAT,LMAT,GLOW,HEADL,scene,cam,ren,sun,hemi,view={x:12.5,z:13.5,h:9.5},stat,rackG={},fleetG={},vehG={},forkG={},ghost,snow,carsG=[],hook,season=-1;
+let vOff=0,GRP=[],siteStat=[],shE=0,MAT,LMAT,GLOW,HEADL,scene,cam,ren,sun,hemi,view={x:12.5,z:13.5,h:9.5},stat,rackG={},fleetG={},vehG={},forkG={},ghost,snow,carsG=[],hook,hook2,season=-1;
 const kill=o=>{if(!o)return;o.parent&&o.parent.remove(o);o.traverse(q=>{if(q.geometry)q.geometry.dispose()})};
 function txt(s,w,h,fg,bg,font=.7,wt=800){const c=document.createElement('canvas');c.height=128;c.width=Math.round(128*w/h);const g=c.getContext('2d');if(bg){g.fillStyle=bg;g.fillRect(0,0,c.width,c.height)}g.fillStyle=fg;g.font=`${wt} ${128*font}px "Barlow Condensed",sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(s,c.width/2,70,c.width*.94);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshLambertMaterial({map:t,transparent:!bg,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}))}
 function glow(x,z,r,mat=GLOW,y=.06){const m=new THREE.Mesh(new THREE.PlaneGeometry(r*2,r*2),mat);m.rotation.x=-Math.PI/2;m.position.set(x,y,z);m.renderOrder=2;return m}
@@ -519,7 +562,7 @@ function rackGeo(r,mat){const g=new Geo(),K=r.kind,cap=S?Sim.capOf(r):KINDS[K].c
 /* --- Fahrzeuge --- */
 const wheel=(g,x,z,r=.28)=>g.cyl(x,r,z,r,.22,'x',C.tire,{cap:'#aab1bd',n:10});
 function truckGeo(col,len,van){const g=new Geo();const W=1.72;
- if(van){g.box(0,.3,-.35,1.5,1.35,3,'#e9e4d8');g.box(0,.3,1.5,1.46,.6,.8,'#e9e4d8');g.box(0,.9,1.38,1.44,.72,.95,C.glass,{tz:.22,sz:-.2,tx:.06});g.box(.755,.75,-.4,.01,.35,1.7,'#d487a8',{h:0,e:0});for(const x of[-.66,.66])for(const z of[-1.2,1.3])wheel(g,x,z,.26);g.box(0,.42,1.92,1.3,.16,.05,C.dark,{h:0});return g}
+ if(van){const kl=van==='klinik';/* Klinikwagen */if(kl)g.box(0,1.65,.6,.9,.16,.3,'#3f7fc4');g.box(0,.3,-.35,1.5,1.35,3,kl?'#fff':'#e9e4d8');g.box(0,.3,1.5,1.46,.6,.8,kl?col:'#e9e4d8');g.box(0,.9,1.38,1.44,.72,.95,C.glass,{tz:.22,sz:-.2,tx:.06});g.box(.755,.75,-.4,.01,.35,1.7,kl?col:'#d487a8',{h:0,e:0});for(const x of[-.66,.66])for(const z of[-1.2,1.3])wheel(g,x,z,.26);g.box(0,.42,1.92,1.3,.16,.05,C.dark,{h:0});return g}
  const cb=len/2-.75,tl=len-1.85,tz=-len/2+tl/2;
  g.box(0,.32,-.1,1.2,.2,len-.6,C.dark);g.box(0,.52,tz,W,1.85,tl,C.white,{top:'#fbfaf6'});g.box(W/2+.005,.78,tz,.012,.5,tl-.1,col,{h:0,e:0});g.box(-W/2-.005,.78,tz,.012,.5,tl-.1,col,{h:0,e:0});g.box(W/2+.012,1.55,tz+tl*.2,.01,.4,tl*.4,col,{h:0,e:0});
  for(let i=1;i<tl;i++)g.l.push(...g.T([W/2+.02,.55,tz-tl/2+i]),...g.T([W/2+.02,2.35,tz-tl/2+i]));
@@ -561,18 +604,18 @@ function buildEnv(){
  g.flat(OX+8.5,-7,18,.12,C.yellow,.012);g.flat(OX+12,-4.8,.12,4.4,C.yellow,.012);for(let i=0;i<28;i++)for(const z of[-15.4,-22.6])g.box(29+i*5,0,z,.16,.2,.16,'#f5bd2b',{h:0});
  g.at(OX,0,0);g.box(28,0,-1,3.4,1.6,3.4,'#d8dbe0');g.box(28,1.6,-1,1.5,6.2,1.5,'#eceae4');g.box(28,7.8,-1,2.6,.3,2.6,'#3c5a86');g.box(28,8.1,-1,2.3,1.2,2.3,C.glass,{tx:-.18,tz:-.18});g.box(28,9.3,-1,2.9,.22,2.9,sn?'#f3f6f8':'#3c5a86');g.box(28,9.5,-1,.08,1.4,.08,'#c4342d');g.at();
  for(const[x,z,c]of[[OX+31,9,'#8fa3b8'],[OX+40,9,'#c7ccd3'],[OX+40,1,'#8fa3b8']]){g.box(x,0,z,7,3,6,c);g.roof(x,3,z,7,1.1,6,sn?'#eaf0f4':'#5f7186');g.box(x,0,z+3.02,5,2.4,.05,'#4d5b70',{h:0});for(let i=1;i<5;i++)g.l.push(x-2.5+i,0,z+3.06,x-2.5+i,2.4,z+3.06)}
- for(let i=0;i<8;i++)house(g,34+i*13,-32-(i%2)*3,7,5,2.7+(i%3)*.65,['#cfd6cb','#e6c987','#d9a98a'][i%3],['#8f3c2b','#a8482f'][i%2]);
+ for(let i=0;i<8;i++)house(g,34+i*13,-32-(i%2)*3-(Sim.pstep('bahn2')?7:0),7,5,2.7+(i%3)*.65,['#cfd6cb','#e6c987','#d9a98a'][i%3],['#8f3c2b','#a8482f'][i%2]);
  /* Baugrund, solange der Flughafen noch nicht gekauft ist */
  if(!own){g.flat(OX+9,9,20,14,sn?'#d9dee2':'#a7b36a',.006);for(let i=0;i<11;i++)for(const z of[2,16])g.box(OX-1+i*2,0,z,.1,.7,.1,C.wood,{t:.02});for(const z of[2,16])g.box(OX+9,.5,z,20,.06,.05,C.wood,{t:.02});for(const x of[-1.4,1.4])g.box(OX+9+x,0,16.6,.12,1.6,.12,C.wood);g.box(OX+9,.9,16.7,4.4,1.5,.12,C.white)}
  /* Nachbarschaft */
  house(g,-14,14,6,5,3.6,'#e8d6b0','#a8482f');house(g,-14.5,6.5,5,4.5,2.6,'#d9b99a','#8f3c2b');house(g,-23,11,7,5,4,'#cdd3c4','#7a4032');house(g,-22,3,5,5,2.7,'#e3c98f','#a8482f');
  for(let i=0;i<14;i++)house(g,-26+i*9+(i%2),37+(i%3),5.5+(i%2),4.6,2.7+(i%3)*.65,['#e8d6b0','#d9a98a','#cfd6cb','#e6c987'][i%4],['#a8482f','#8f3c2b','#7a4032'][i%3],Math.PI);
- for(let i=0;i<5;i++)house(g,-24+i*9.5,-19-(i%2)*3,6.5,4.6,2.7+(i%3)*.65,['#cfd6cb','#e6c987','#d9a98a'][i%3],['#8f3c2b','#a8482f'][i%2]);
+ for(let i=0;i<5;i++)if(!(Sim.pstep('klinik')&&(i===2||i===3)))house(g,-24+i*9.5,-19-(i%2)*3,6.5,4.6,2.7+(i%3)*.65,['#cfd6cb','#e6c987','#d9a98a'][i%3],['#8f3c2b','#a8482f'][i%2]);
  g.at(28.6,0,22.6);g.box(0,.3,0,2.4,1.4,1.5,'#c4342d');g.box(0,.95,.76,1.8,.6,.04,'#ffe2a0',{h:0});g.box(0,1.75,.35,2.6,.1,2.2,sn?'#f3f6f8':C.trim);g.cyl(1.9,.75,1.5,.4,.06,'y',C.white);g.cyl(1.9,.37,1.5,.05,.7,'y',C.dark);g.at();
- [[-12,19.4],[-14,23.5],[-17,21],[-19,23],[-5,3],[-6,0],[-18,-.2],[25.6,21],[33,21.5],[34.2,17.5],[25,1.5],[24.6,8],[26,14.5],[30,11],[33,6],[29,3.5],[31.5,15.5],[-27,7],[-29,17],[OX+26,15],[OX+27,20],[OX+32,18.5],[OX+36,22],[OX+44,17],[OX+25.5,6]].forEach(([x,z],i)=>tree(g,x,z,1+(i%3)*.18,i%4===1));
+ [[-12,19.4],[-14,23.5],[-17,21],[-19,23],[-5,3],[-6,0],[-18,-.2],[25.6,21],[33,21.5],...(Sim.pstep('volks')?[]:[[34.2,17.5],[25,1.5],[24.6,8],[26,14.5],[30,11],[33,6],[29,3.5],[31.5,15.5]]),[-27,7],[-29,17],[OX+26,15],[OX+27,20],[OX+32,18.5],[OX+36,22],[OX+44,17],[OX+25.5,6]].forEach(([x,z],i)=>tree(g,x,z,1+(i%3)*.18,i%4===1));
  for(let i=0;i<13;i++)tree(g,-30+i*3.7,-14+(i%3)*.8,1+(i%4)*.12,i%3===0);for(let i=0;i<27;i++)tree(g,-30+i*5.1,33.6,.85,0);
  for(const x of LAMPS){g.box(x,0,31.9,.1,3.4,.1,C.dark,{t:.02});g.box(x,3.36,31.4,.16,.1,1,C.dark,{t:.02})}
- stat.add(g.mesh());
+ const PS=projGeo(g,sn);stat.add(g.mesh());PS.forEach(m=>stat.add(m));
  const im=txt('BRATWURST',2,.36,'#c4342d','#fff3d8',.8);im.position.set(28.6,2.07,23.75);stat.add(im);
  if(!own){const sb=txt('BAUGRUND FREI',4.1,1.2,'#1b2030','#f5bd2b',.5);sb.position.set(OX+9,1.65,16.78);stat.add(sb)}
  for(const x of LAMPS)stat.add(glow(x,30.6,3.4));stat.add(glow(28.6,23.8,2.6));for(let i=0;i<14;i++)stat.add(glow(29+i*5,-15.4,1.5),glow(29+i*5,-22.6,1.5))}
@@ -613,7 +656,41 @@ function buildSite(k){
  const sg=txt(AIR?'LUFTFRACHT':'RAMPE SÜD',3.6,.85,AIR?'#1b2030':'#fff3d8',AIR?'#f5bd2b':'#1f5f6b',.8);sg.position.set(h.x0+h.w*.28,1.75,zb+.16);stat.add(sg);
  for(let i=0;i<S.docks;i++){const t=txt(String(i+1),1.3,1.3,'#f5bd2b',null,.95);t.rotation.x=-Math.PI/2;t.position.set(16.5-3*i,.03,24.6);stat.add(t)}
  for(let x=h.x0+2.5;x<GW;x+=4)for(let z=h.z0+2;z<GD;z+=4)stat.add(glow(x,z,3));for(let i=0;i<S.docks;i++)stat.add(glow(16.5-3*i,17.6,2.2))}
-function buildStatic(){season=Math.floor(S.t/DAY/8)%4;buildEnv();Sim.each(buildSite)}
+/* Bauplätze der Stadtprojekte: 1 Fundament, 2 Rohbau, 3 Ausbau, 4 fertig */
+function projGeo(g,sn){const out=[],sign=(t,x,y,z,w,h,f='#1b2030',b='#f5bd2b')=>{const m=txt(t,w,h,f,b,.62);m.position.set(x,y,z);out.push(m)};
+ const fence=(x0,z0,x1,z1)=>{for(let x=x0;x<=x1;x+=1.6)for(const z of[z0,z1])g.box(x,0,z,1.3,.55,.07,Math.round((x-x0)/1.6)%2?'#f2f0ea':'#d6453a',{t:.02});for(let z=z0+1;z<z1;z+=1.6)for(const x of[x0-.7,x1+.5])g.box(x,0,z,.07,.55,1.3,Math.round((z-z0)/1.6)%2?'#f2f0ea':'#d6453a',{t:.02})};
+ const scaf=(x,z,w,h,d)=>{for(let i=0;i<=w;i+=w/4)for(const q of[-1,1])g.box(x-w/2+i,0,z+q*d/2,.1,h,.1,C.steel,{t:.02});for(let y=1.3;y<=h;y+=1.3)for(const q of[-1,1]){g.box(x,y,z+q*d/2,w,.08,.3,C.wood,{t:.02})}};
+ const crane=(x,z,h)=>{g.box(x,0,z,1.2,.3,1.2,'#b9b3a5');g.box(x,.3,z,.4,h,.4,C.yellow);g.box(x+1.6,h,z,6,.32,.32,C.yellow);g.box(x-1.2,h-.5,z,.8,.8,.6,'#8a93a5');g.box(x+3.6,h-2.2,z,.05,2.2,.05,C.dark,{h:0});g.box(x+3.6,h-2.6,z,1,.4,.6,C.wood)};
+ const mat=(x,z)=>{for(let i=0;i<3;i++)g.box(x,i*.18,z,1.6,.16,1,C.wood);g.box(x+1.9,0,z,1,.6,.9,'#c98a6a')};
+ let p=Sim.pstep('volks');if(p){const x=29.5,z=10.5;g.flat(x,z,12,17,p<4?'#c2a878':sn?'#dfe3e6':'#cdb98c',.008);
+  if(p<4){fence(x-5.6,z-8,x+5.2,z+8);mat(x-3.8,z+6);crane(x+3.6,z-6,6.6)}
+  if(p===1){g.box(x-.5,0,z+1.5,7,.25,5,'#b9b3a5');g.box(x-.5,0,z-4.8,3.4,.25,2.6,'#b9b3a5')}
+  if(p>=2){for(const i of[-3.5,0,3.5])for(const q of[-1,1])g.box(x-.5+i,0,z+1.5+q*2.4,.18,2.2,.18,C.wood);if(p<4)scaf(x-.5,z+1.5,7.4,2.6,5.4)}
+  if(p>=3){for(let i=0;i<7;i++){const c=i%2?'#f6f2e6':'#3f7fc4';g.box(x-3.5+i,.02,z+1.5,1,2.1,4.8,c,{e:0,h:0});g.roof(x-3.5+i,2.1,z+1.5,.7,1.6,5,c)}}
+  if(p>=2){const wx=x-.5,wz=z-5,hy=3.6;for(const q of[-1,1])for(const d of[-1,1]){g.hex([[wx+q*1.7-.12,0,wz+d*.55+.1],[wx+q*1.7+.12,0,wz+d*.55+.1],[wx+q*1.7+.12,0,wz+d*.55-.1],[wx+q*1.7-.12,0,wz+d*.55-.1],[wx-.12,hy,wz+d*.55+.1],[wx+.12,hy,wz+d*.55+.1],[wx+.12,hy,wz+d*.55-.1],[wx-.12,hy,wz+d*.55-.1]],'#d6453a',{t:.02})}
+   if(p>=3){const R=2.9,N=12;for(let i=0;i<N;i++){const t=i/N*6.283,u=(i+1)/N*6.283,A=[wx+Math.cos(t)*R,hy+Math.sin(t)*R],B=[wx+Math.cos(u)*R,hy+Math.sin(u)*R];for(const d of[-.35,.35])g.hex([[A[0],A[1]-.07,wz+d+.05],[B[0],B[1]-.07,wz+d+.05],[B[0],B[1]-.07,wz+d-.05],[A[0],A[1]-.07,wz+d-.05],[A[0],A[1]+.07,wz+d+.05],[B[0],B[1]+.07,wz+d+.05],[B[0],B[1]+.07,wz+d-.05],[A[0],A[1]+.07,wz+d-.05]],'#f2f0ea',{t:.02});
+     if(i%2===0&&i<6)g.hex([[wx-Math.cos(t)*R,hy-Math.sin(t)*R-.05,wz+.05],[A[0],A[1]-.05,wz+.05],[A[0],A[1]-.05,wz-.05],[wx-Math.cos(t)*R,hy-Math.sin(t)*R-.05,wz-.05],[wx-Math.cos(t)*R,hy-Math.sin(t)*R+.05,wz+.05],[A[0],A[1]+.05,wz+.05],[A[0],A[1]+.05,wz-.05],[wx-Math.cos(t)*R,hy-Math.sin(t)*R+.05,wz-.05]],'#f2f0ea',{t:.02});
+     if(p>=4)g.box(A[0],A[1]-.62,wz,.55,.5,.55,['#f5bd2b','#d6453a','#3f7fc4','#2b9a6b'][i%4])}}}
+  if(p>=4){for(const[a,c]of[[-4.3,'#d6453a'],[4,'#2b9a6b']]){g.box(x+a,0,z+6.4,2,1.3,1.4,c);g.box(x+a,1.3,z+6.7,2.2,.1,2,'#fff3d8')}for(let i=0;i<3;i++){g.box(x-1.8+i*1.8,.4,z+6.4,1.3,.08,.5,C.wood);g.box(x-1.8+i*1.8,0,z+6.4,.1,.4,.4,C.dark)}for(const q of[-5.4,5.2]){g.box(x+q,0,z+8,.14,3.4,.14,C.white);g.box(x+q+.5,2.5,z+8,.9,.8,.05,'#3f7fc4')}sign('VOLKSFEST',x-.5,1.35,z+4.03,3.4,.72,'#fff3d8','#b3402f');for(const q of[-3,0,3])out.push(glow(x+q,z+5.4,3))}}
+ p=Sim.pstep('hafen');if(p){const x=-9;g.flat(x,1.2,13,4,'#b9b3a5',.009);
+  if(p<4){for(let i=0;i<7;i++)g.box(x-5.4+i*1.8,0,3.3,1.4,.55,.07,i%2?'#f2f0ea':'#d6453a',{t:.02});mat(x-4.6,2.2)}
+  if(p<=2)crane(x-1,2.4,6);if(p>=1)for(let i=0;i<8;i++)g.cyl(x-5+i*1.45,.0,-1.35,.16,1.2,'y',C.steel);
+  if(p>=2)for(const a of[-2.4,2.4])for(const z of[-.35,1.9])g.box(x+a,0,z,.26,p<3?2.8:4.6,.26,C.yellow);
+  if(p>=3){for(const a of[-2.4,2.4])g.box(x+a,4.6,p<4?-.4:-2.6,.3,.35,p<4?5.4:10,C.yellow);g.box(x,4.6,1.9,4.6,.35,.3,C.yellow)}
+  if(p===3)scaf(x+4.6,1.4,2.4,2.6,1.6);
+  if(p>=4){g.box(x,4.6,-7.4,4.6,.35,.3,C.yellow);g.box(x+3,3.4,1.4,.9,.9,.9,C.white);g.box(x+3,3.7,1.4,.94,.4,.94,C.glass,{h:0});for(let i=0;i<4;i++)g.box(x-4.9+(i%2)*.1,Math.floor(i/2)*1.05,1.2+(i%2)*1.3,2.6,1.05,1.1,['#2f8a8c','#c4602c','#3b6fae','#8a93a5'][i]);g.box(x+5.2,0,1.6,2,1.7,1.8,'#e8d6b0');g.roof(x+5.2,1.7,1.6,2,.8,1.8,'#a8482f');sign('KAI 2',x+5.2,1.15,2.53,1.6,.55,'#fff3d8','#1f5f6b')}}
+ p=Sim.pstep('klinik');if(p){const x=1,z=-19.5;g.flat(x,z+1,16,9.5,'#b9b3a5',.008);const H=[0,.3,2.2,4.4,4.4][p];
+  if(p===1){g.box(x-2,0,z,8,.3,4.4,'#d9d2c3');g.box(x+4.6,0,z+.4,4,.3,5,'#d9d2c3')}
+  if(p>=2){const W=p<4?'#d3cdbf':'#f2f0ea';g.box(x-2,0,z,8,H,4.4,W);g.box(x+4.6,0,z+.4,4,H+(p>2?1.6:.6),5,W);if(p>=3)for(let f=0;f<3;f++){for(let i=0;i<6;i++)g.box(x-5.2+i*1.25,.6+f*1.3,z+2.22,.75,.75,.05,p<4?'#5b6478':C.glass,{h:0});for(let i=0;i<3;i++)g.box(x+3.4+i*1.2,.9+f*1.5,z+2.92,.75,.85,.05,p<4?'#5b6478':C.glass,{h:0});for(let i=0;i<3;i++)g.box(x+6.62,.9+f*1.5,z-.9+i*1.3,.05,.85,.75,p<4?'#5b6478':C.glass,{h:0})}}
+  if(p<4){fence(x-7.2,z-3.4,x+7.2,z+5.4);crane(x-5.4,z+3.6,7.4);mat(x+1,z+4);if(p>1)scaf(x-2,z,8.6,H+1,5)}
+  else{g.box(x-2,4.4,z,8.2,.18,4.6,sn?'#fff':'#2a9d8f');g.box(x+4.6,6,z+.4,4.2,.18,5.2,sn?'#fff':'#2a9d8f');g.cyl(x-3.4,4.7,z,1.5,.2,'y','#8a93a5',{n:16});g.box(x-2,0,z+3,3,1.2,1.6,'#2a9d8f');g.box(x-2,1.2,z+3,3.4,.14,2,'#fff');sign('KLINIKUM',x-2.2,3.75,z+2.35,4.6,.8,'#fff','#2a9d8f');sign('H',x+4.6,5.45,z+2.98,.9,.9,'#fff','#2a9d8f');for(const q of[-6.4,7.4])tree(g,x+q,z+4.4,.9,0);const am=truckGeo('#2a9d8f',4,'klinik').mesh();am.position.set(x+2.4,0,z+4.3);am.rotation.y=Math.PI/2;out.push(am)}}
+ p=Sim.pstep('bahn2');if(p){const L=[0,26,52,80,160][p],x=26+L/2;g.flat(p<4?66:107,-28.5,p<4?80:160,8,'#bda983',.004);
+  g.flat(x,-28.5,L,6.4,p===1?'#9a917f':C.asph,.007);if(p>=3)for(let i=0;i<L/5-1;i++)g.flat(29+i*5,-28.5,2.4,.22,C.lane,.012);
+  if(p<4){for(let i=0;i<12;i++)g.box(30+i*2.2,0,-24.6,1.7,.55,.07,i%2?'#f2f0ea':'#d6453a',{t:.02});const e=26+L;g.box(e,.35,-28.5,2.6,1,2,C.yellow);g.box(e-.4,1.35,-28.5,1.1,.9,1.4,C.glass,{top:C.yellow});g.cyl(e+1.8,.6,-28.5,.6,2.2,'z',C.dark);g.cyl(e-1.6,.6,-28.5,.6,2.2,'z',C.dark);crane(34,-25.2,5.6)}
+  else{for(let i=0;i<28;i++)for(const z of[-24.9,-32.1])g.box(29+i*5,0,z,.16,.2,.16,'#f5bd2b',{h:0});for(const z of[-31.4,-25.6])g.flat(107,z,160,.14,C.lane,.012);for(let i=0;i<5;i++)g.flat(28.5,-30.6+i*1.05,2.6,.55,C.lane,.013);g.flat(44,-24,3.4,4,C.asph,.006)}}
+ return out}
+let envNeu=0;
+function buildStatic(){envNeu=0;season=Math.floor(S.t/DAY/8)%4;buildEnv();Sim.each(buildSite)}
 const PARK=i=>1.4-2.6*i;
 const LAMPS=[-20,-10,0,10,20.5,31,42,53,64,75,86];
 /* --- Dynamik --- */
@@ -626,7 +703,7 @@ function initGfx(cv){
  hemi=new THREE.HemisphereLight('#ffffff','#c9b79a',1.7);sun=new THREE.DirectionalLight('#fff1d6',2.4);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-26,right:26,top:26,bottom:-26,near:1,far:120});sun.shadow.bias=-.0012;sun.shadow.normalBias=.03;sun.target.position.set(9,0,14);scene.add(hemi,sun,sun.target);
  const N=500,p=new Float32Array(N*3);for(let i=0;i<N;i++){p[i*3]=Math.random()*130-30;p[i*3+1]=Math.random()*18;p[i*3+2]=Math.random()*70-22}const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(p,3));snow=new THREE.Points(sg,new THREE.PointsMaterial({color:'#fff',size:4,sizeAttenuation:false,transparent:true,opacity:.85}));snow.visible=false;scene.add(snow);
  for(let i=0;i<4;i++){const m=carGeo(['#d6453a','#3f7fc4','#e8e4da','#4f9b5d'][i]).mesh();m.userData={d:i%2?1:-1,x:-50+i*27,v:4+i*.6};carsG.push(m);scene.add(m)}
- hook=new Geo().box(0,0,0,1.6,.3,1,C.dark).box(0,-1.1,0,.8,.7,.8,C.box).mesh();hook.visible=false;scene.add(hook);
+ hook=new Geo().box(0,0,0,1.6,.3,1,C.dark).box(0,-1.1,0,.8,.7,.8,C.box).mesh();hook.visible=false;hook2=hook.clone();scene.add(hook,hook2);
  resize();addEventListener('resize',resize)}
 function resize(){const w=innerWidth,h=innerHeight;ren.setPixelRatio(Math.min(2,devicePixelRatio||1));ren.setSize(w,h,false);place()}
 function place(){view.h=clamp(view.h,4.2,62);view.x=clamp(view.x,-14,82);view.z=clamp(view.z,-14,36);const a=innerWidth/innerHeight;cam.left=-view.h*a;cam.right=view.h*a;cam.top=view.h*(1-vOff);cam.bottom=-view.h*(1+vOff);cam.position.set(view.x+110,110,view.z+110);cam.lookAt(view.x,0,view.z);cam.updateProjectionMatrix();cam.updateMatrixWorld()}
@@ -644,7 +721,9 @@ function parkPos(m,px,k,X,s=1,off=0){const Z=lane(s),z1=21.5,e=px+7*s;if(k<.5&&!
 function vehPos(v,m,qi,site){const L=m.userData.len;
  if(v.kind==='zug'){const k=v.st==='arrive'?ez(1-Math.pow(1-v.p,1.6)):v.st==='leave'?1-v.p*v.p:v.st==='dock'?1:0;m.position.set(19.7,.08,-62+k*78);m.visible=v.st!=='queue'}
  else if(v.kind==='flug'){const a=v.st==='arrive',k=a?1-Math.pow(1-v.p,2.2):v.st==='leave'?v.p*v.p:0,x=a?-95+k*102:7+k*95,y=a?Math.max(0,1-v.p/.55)*24:v.st==='leave'?Math.max(0,v.p-.5)*34:0;m.position.set(x,y,-7);m.rotation.z=a?(v.p<.55?.07:0):v.st==='leave'&&v.p>.42?.16:0;m.visible=v.st!=='queue'}
- else if(v.kind==='schiff'){const k=v.st==='arrive'?1-Math.pow(1-v.p,2):v.st==='leave'?1-v.p*v.p:v.st==='dock'?1:0;m.position.set(-62+k*70,Math.sin(performance.now()/900)*.04,-3.2);m.visible=v.st!=='queue'}
+ else if(v.kind==='schiff'){const k=v.st==='arrive'?1-Math.pow(1-v.p,2):v.st==='leave'?1-v.p*v.p:v.st==='dock'?1:0;const y=Math.sin(performance.now()/900)*.04;m.visible=v.st!=='queue';
+  if(!S.pd.hafen)m.position.set(-62+k*70,y,-3.2);
+  else{/* zwei Liegeplätze: in der Kanalmitte fahren, erst neben dem Platz an den Kai */const x1=v.dock==='s2'?-11.5:8,q=v.st==='dock'?1:v.st==='arrive'?v.p:v.st==='leave'?1-v.p:0,a=clamp(q/.75,0,1),b=ez(clamp((q-.75)/.25,0,1));m.position.set(x1-(v.st==='arrive'?Math.pow(1-a,2):Math.pow(1-a,1.6))*75,y,-8.7+b*5.5)}}
  else{const u=m.userData,dx=v.dock===null?0:16.5-3*v.dock,z1=GD+.45+L/2,mid=34-OX*site,inn=v.mv&&v.dir==='in',ow=v.own&&!inn&&S.fleet.find(q=>q.id===v.own);let t=null,s,xs;
   if(v.st==='queue'||v.st==='arrive'||v.st==='dock'){s=ow?1:inn?(site?1:-1):site?-1:1;xs=inn?mid:site?60:-36}
   else{s=v.mv?(v.dir==='out'?(site?-1:1):site?-1:-1):site?1:-1;xs=v.mv&&(v.dir==='out'||site)?mid:site?72:-56}
@@ -659,12 +738,12 @@ function forkLoad(m,f){if(m.userData.n===f.load.length)return;m.userData.n=f.loa
 let frame=0;
 function draw(sec){frame++;const real=Math.min(sec,.1);
  const hr=(S.t%DAY)/H,up=clamp((hr-5.3)/2.2,0,1)*clamp((20-hr)/2.3,0,1),dl=up*up*(3-2*up),gold=clamp(1-Math.abs(dl-.5)*2,0,1);
- if(Math.floor(S.t/DAY/8)%4!==season)buildStatic();
+ if(envNeu||Math.floor(S.t/DAY/8)%4!==season)buildStatic();
  sun.intensity=.28+dl*2.35;sun.color.set('#7f9be0').lerp(new THREE.Color('#fff0d4'),dl).lerp(new THREE.Color('#ff9d55'),gold*.55);hemi.intensity=.95+dl*.82;hemi.color.set('#7d92d8').lerp(new THREE.Color('#ffffff'),dl);hemi.groundColor.set('#3c4272').lerp(new THREE.Color('#d8c7a8'),dl);
  const sa=-.5+(clamp(hr,6,20)-13)/7*.75;GLOW.opacity=(1-dl)*.62;ren.setClearColor(tone().gr);LMAT.opacity=.42*clamp(17/view.h,.22,1);
  const E=[20,32,50,80].find(q=>q>=view.h*1.45)||90,sx=Math.round(view.x/2)*2,sz=Math.round(view.z/2)*2;sun.position.set(sx+Math.sin(sa+.9)*34*E/26,42*E/26,sz+Math.cos(sa+.9)*34*E/26);sun.target.position.set(sx,0,sz);if(E!==shE){shE=E;Object.assign(sun.shadow.camera,{left:-E,right:E,top:E,bottom:-E,far:E*5});sun.shadow.camera.updateProjectionMatrix()}
  /* Fahrzeuge */
- const seen={};Sim.each(site=>{let qi=0;S.veh.forEach(v=>{seen[v.id]=1;let m=vehG[v.id];if(!m){const c=S.cons.find(q=>q.id===v.con);const ow=v.own&&S.fleet.find(q=>q.id===v.own),col=ow?C.fork:colOf(v.con),len=ow?TRUCKS[ow.kind].len:v.kind==='van'?4:c&&c.n>8?7.6:5.4;m=(v.kind==='zug'?trainGeo(col):v.kind==='schiff'?shipGeo(col):v.kind==='flug'?planeGeo(col):truckGeo(col,len,v.kind==='van')).mesh();m.userData.len=len;if(v.kind==='lkw'||v.kind==='van')m.add(glow(0,len/2+2,2.1));vehG[v.id]=m;GRP[site].add(m)}vehPos(v,m,v.st==='queue'&&(v.kind==='lkw'||v.kind==='van')&&!(v.own&&!(v.mv&&v.dir==='in'))?qi++:0,site)})});
+ const seen={};Sim.each(site=>{let qi=0;S.veh.forEach(v=>{seen[v.id]=1;let m=vehG[v.id];if(!m){const c=S.cons.find(q=>q.id===v.con);const ow=v.own&&S.fleet.find(q=>q.id===v.own),eil=!ow&&!!c&&!!c.eil,col=ow?C.fork:eil?'#2a9d8f':colOf(v.con),len=ow?TRUCKS[ow.kind].len:v.kind==='van'||eil?4:c&&c.n>8?7.6:5.4;m=(v.kind==='zug'?trainGeo(col):v.kind==='schiff'?shipGeo(col):v.kind==='flug'?planeGeo(col):truckGeo(col,len,eil?'klinik':v.kind==='van')).mesh();m.userData.len=len;if(v.kind==='flug'&&c&&c.n>16)m.scale.setScalar(1.22);if(v.kind==='lkw'||v.kind==='van')m.add(glow(0,len/2+2,2.1));vehG[v.id]=m;GRP[site].add(m)}vehPos(v,m,v.st==='queue'&&(v.kind==='lkw'||v.kind==='van')&&!(v.own&&!(v.mv&&v.dir==='in'))?qi++:0,site)})});
  for(const k in vehG)if(!seen[k]){kill(vehG[k]);delete vehG[k]}
  /* Geparkte eigene Lkw */
  const fs={};S.fleet.forEach(f=>{if(f.st==='tour')return;fs[f.id]=1;let m=fleetG[f.id];const L=TRUCKS[f.kind].len;if(!m){m=fleetG[f.id]=truckGeo(C.fork,L).mesh();GRP[0].add(m)}const px=PARK(f.slot);
@@ -676,7 +755,8 @@ function draw(sec){frame++;const real=Math.min(sec,.1);
   const ty=f.w>0?(f.lift||0)*.85+.08:.1;u.y+=(ty-u.y)*(1-Math.exp(-real*9));u.lift.position.y=u.y;u.lift.position.z=f.w>0?.12:0;forkLoad(m,f)})});
  for(const k in forkG)if(!fk[k]){kill(forkG[k]);delete forkG[k]}
  carsG.forEach(m=>{const u=m.userData;u.x+=u.d*u.v*real;const blocked=0;if(u.x>120)u.x=-60;if(u.x<-60)u.x=120;m.position.set(u.x,0,u.d>0?30.35:27.2);m.rotation.y=u.d>0?Math.PI/2:-Math.PI/2;m.visible=u.d<0});
- const[sh,hb]=Sim.with(0,()=>[S.veh.find(v=>v.kind==='schiff'&&v.st==='dock'),S.routes.hafen]);hook.visible=!!hb;if(hook.visible){const t=performance.now()/1000;hook.position.set(9.5,sh?2.9+Math.sin(t*1.5)*.7:4.1,sh?-1+Math.cos(t*.75)*2.4:.8)}
+ const[sh,hb,s2]=Sim.with(0,()=>[S.veh.find(v=>v.dock==='s'&&v.st==='dock'),S.routes.hafen,S.veh.find(v=>v.dock==='s2'&&v.st==='dock')]);hook.visible=!!hb;if(hook.visible){const t=performance.now()/1000;hook.position.set(9.5,sh?2.9+Math.sin(t*1.5)*.7:4.1,sh?-1+Math.cos(t*.75)*2.4:.8)}
+ hook2.visible=!!S.pd.hafen;if(hook2.visible){const t=performance.now()/1000+2;hook2.position.set(-9,s2?2.9+Math.sin(t*1.5)*.7:4.1,s2?-1+Math.cos(t*.75)*2.4:.8)}
  snow.visible=season===3;if(snow.visible){const p=snow.geometry.attributes.position;for(let i=1;i<p.array.length;i+=3){p.array[i]-=real*2.2;p.array[i-1]+=real*.4;if(p.array[i]<0){p.array[i]=18;p.array[i-1]-=3}}p.needsUpdate=true}
  if(frame%2)ren.shadowMap.needsUpdate=true;ren.render(scene,cam)}
 
@@ -684,9 +764,9 @@ function draw(sec){frame++;const real=Math.min(sec,.1);
 <script>
 /* ===== Bedienung ===== */
 {
-const VERSION='1.5.1';
+const VERSION='1.6';
 const $=q=>document.querySelector(q),KEY='rampe-sued-1';
-const IC={box:'M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9',build:'M4 21V4M20 21V4M4 9h16M4 16h16M8 9V5h4v4M13 16v-4h4v4',tech:'M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 100 8 4 4 0 000-8',route:'M6 3v18M18 3v18M12 4v3M12 10.500v3M12 17v3',cash:'M4 20V10M10 20V4M16 20v-7M22 20H2',x:'M6 6l12 12M18 6L6 18',dn:'M6 9l6 6 6-6',menu:'M4 7h16M4 12h16M4 17h16',flag:'M5 21V4h13l-3 4 3 4H5',lkw:'M2 6h12v10H2zM14 10h4l3 3v3h-7M6 19a2 2 0 100-4 2 2 0 000 4M17 19a2 2 0 100-4 2 2 0 000 4',zug:'M6 4h12v12H6zM6 10h12M8 20l2-4M16 20l-2-4',schiff:'M3 14h18l-3 6H6zM7 14V9h9v5M11 9V5',flug:'M3 13l7-2V5a2 2 0 014 0v6l7 2v2l-7-1v4l2 2H8l2-2v-4l-7 1z',map:'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14',van:'M2 7h12l5 4v5H2zM6 19a2 2 0 100-4 2 2 0 000 4M16 19a2 2 0 100-4 2 2 0 000 4',fork:'M4 17V9h6l3 8zM17 5v14h4M7 20a2 2 0 100-4 2 2 0 000 4M12 20a2 2 0 100-4 2 2 0 000 4',star:'M12 2l3 7 7 .6-5.300 4.700L18.400 22 12 17.900 5.600 22l1.700-7.700L2 9.600 9 9z',door:'M4 21V7l8-4 8 4v14M8 21v-9h8v9M8 16h8',hall:'M3 21V9l9-6 9 6v12zM8 21v-7h8v7',rot:'M20 11a8 8 0 10-2 6M20 4v7h-7',ok:'M5 13l5 5L20 6',cold:'M12 2v20M3 7l18 10M21 7L3 17',haz:'M12 3l10 18H2zM12 10v5M12 18v.100',in:'M12 3v12M7 10l5 5 5-5M4 21h16',out:'M12 15V3M7 8l5-5 5 5M4 21h16'};
+const IC={box:'M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9',build:'M4 21V4M20 21V4M4 9h16M4 16h16M8 9V5h4v4M13 16v-4h4v4',tech:'M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 100 8 4 4 0 000-8',route:'M6 3v18M18 3v18M12 4v3M12 10.500v3M12 17v3',cash:'M4 20V10M10 20V4M16 20v-7M22 20H2',x:'M6 6l12 12M18 6L6 18',dn:'M6 9l6 6 6-6',menu:'M4 7h16M4 12h16M4 17h16',flag:'M5 21V4h13l-3 4 3 4H5',lkw:'M2 6h12v10H2zM14 10h4l3 3v3h-7M6 19a2 2 0 100-4 2 2 0 000 4M17 19a2 2 0 100-4 2 2 0 000 4',zug:'M6 4h12v12H6zM6 10h12M8 20l2-4M16 20l-2-4',schiff:'M3 14h18l-3 6H6zM7 14V9h9v5M11 9V5',flug:'M3 13l7-2V5a2 2 0 014 0v6l7 2v2l-7-1v4l2 2H8l2-2v-4l-7 1z',map:'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14',van:'M2 7h12l5 4v5H2zM6 19a2 2 0 100-4 2 2 0 000 4M16 19a2 2 0 100-4 2 2 0 000 4',fork:'M4 17V9h6l3 8zM17 5v14h4M7 20a2 2 0 100-4 2 2 0 000 4M12 20a2 2 0 100-4 2 2 0 000 4',star:'M12 2l3 7 7 .6-5.300 4.700L18.400 22 12 17.900 5.600 22l1.700-7.700L2 9.600 9 9z',door:'M4 21V7l8-4 8 4v14M8 21v-9h8v9M8 16h8',hall:'M3 21V9l9-6 9 6v12zM8 21v-7h8v7',rot:'M20 11a8 8 0 10-2 6M20 4v7h-7',plus:'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z',ok:'M5 13l5 5L20 6',cold:'M12 2v20M3 7l18 10M21 7L3 17',haz:'M12 3l10 18H2zM12 10v5M12 18v.100',in:'M12 3v12M7 10l5 5 5-5M4 21h16',out:'M12 15V3M7 8l5-5 5 5M4 21h16'};
 const ic=(n,c='')=>`<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
 const eu=n=>Math.round(n).toLocaleString('de-DE')+' €';
 const hm=t=>{t=Math.round(t);return String(Math.floor(t%DAY/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
@@ -715,13 +795,16 @@ const say=r=>{if(typeof r==='string'){toast(r,'bad');snd.no();return true}};
 Sim.on={ui(){dirty=true},racks(){drawRacks();dirty=true},rack(id){drawRack(id)},static(){buildSite(Sim.k);drawRacks();dirty=true},toast,
  veh(){dirty=true},dock(v){if(Sim.k===S.cur)snd.horn()},accept(){dirty=true},
  shady(){toast('Ein Anruf ohne Nummer. Sieh in die Anfragen'+(S.sites.length>1?' in Süd.':'.'));dirty=true},
- frame(){snd.horn();toast('Neuer Großvertrag'+(S.sites.length>1?' '+am(Sim.k):' im Angebot')+'.');dirty=true},home(f){if(!f.bon)return;snd.cash();float('+'+eu(f.bon),0,2.5,28);dirty=true},season(){const i=Math.floor((S.t+5)/DAY/SDAYS)%4;toast(`${SEAS[i]}: ${CLIENTS.filter(c=>c.s===i&&c.rep<=S.rep+.5&&(!c.o||S.sites.length>1)).map(c=>c.n).slice(0,3).join(', ')||'Saisonkunden'} zahlen jetzt 35 % mehr.`,'good')},
+ frame(){snd.horn();toast('Neuer Großvertrag'+(S.sites.length>1?' '+am(Sim.k):' im Angebot')+'.');dirty=true},home(f){if(!f.bon)return;snd.cash();float('+'+eu(f.bon),0,2.5,28);dirty=true},season(){const i=Math.floor((S.t+5)/DAY/SDAYS)%4;toast(`${SEAS[i]}: ${CLIENTS.filter(c=>c.s===i&&(!c.pj||S.pd[c.pj])&&c.rep<=S.rep+.5&&(!c.o||S.sites.length>1)).map(c=>c.n).slice(0,3).join(', ')||'Saisonkunden'} zahlen jetzt 35 % mehr.`,'good')},
  money(p,v){snd.cash();const m=vehG[v.id],q=m?m.position:{x:12,z:18};float('+'+eu(p),q.x+OX*Sim.k,2.5,q.z)},
+ proj(k,fertig){envNeu=1;dirty=true;if(!fertig)return;snd.goal();const P=PROJ[k];dialog('Geschafft!',`<p><b>${P.n}</b> ist fertig.</p><p>${P.g}</p>`,'Auf der Karte ansehen',()=>{tab=null;A.pmap(k);hud()})},
+ prate(p){snd.goal();toast(PHASE[p.paid-1]+' fertig. Zahl die nächste Rate unter Verkehr, Stadt.','good');dirty=true},
+ rank(n){snd.goal();toast('Neuer Rang: '+n,'good');dirty=true},
  goal(g){snd.goal();toast('Ziel geschafft: '+g.n+' (+'+eu(g.r)+')','good');dirty=true},
  rescue(a){dialog('Die Bank springt ein',`<p>Du warst im Minus. Die Bank überweist dir ${eu(a)} und schreibt sie auf deinen Kredit.${S.mode==='relax'?'':' Ein zweites Mal macht sie das nicht.'}</p>`)},
  raid(f){policeT=4;speed=0;hud();if(S.over)return;dialog('Zugriff!',`<p>Der Fahrer war von der Polizei. Ware beschlagnahmt, ${eu(f)} Strafe, ein Stern weg.</p><p>${S.mode==='relax'?'Die Herren vom Kanal melden sich vorerst nicht mehr.':'Beim nächsten Mal machen sie dir den Laden dicht.'}</p>`)},
  midnight(){save(true);dirty=true;if(S.ev){const e=EVENTS.find(q=>q.id===S.ev);toast(e.n+': '+e.d)}}};
-for(const k of['rescue','raid','goal','toast','shady','midnight','money','dock','frame','home','season']){const f=Sim.on[k];Sim.on[k]=(...a)=>{if(play)f(...a)}}
+for(const k of['rescue','raid','goal','toast','shady','midnight','money','dock','frame','home','season','proj','prate','rank']){const f=Sim.on[k];Sim.on[k]=(...a)=>{if(play)f(...a)}}
 function float(t,x,y,z){const e=document.createElement('div');e.className='fl';e.innerHTML='<span></span>';e.firstChild.textContent=t;const[a,b]=toScr(x,y,z);if(a<-60||b<0||a>innerWidth+60||b>innerHeight)return;e.style.transform=`translate(${a-40}px,${b}px)`;$('#marks').append(e);setTimeout(()=>e.remove(),1900)}
 /* --- Kopf --- */
 let hs='';
@@ -732,12 +815,14 @@ const sum=fn=>{let r=0;Sim.each(()=>r+=fn());return r},all=fn=>{const r=[];Sim.e
 function hud(){const u=Sim.upkeep(),fix=u.miete+u.lohn+u.technik+u.zins;
  const c=$('#cash');c.children[0].textContent=eu(S.cash);c.children[1].textContent=`Mitternacht −${eu(fix)}`;c.classList.toggle('neg',S.cash<fix);
  const k=$('#clock');k.children[0].textContent=hm(Math.floor(S.t/10)*10);k.children[1].textContent=`Tag ${Math.floor(S.t/DAY)+1}, ${SEAS[Math.floor(S.t/DAY/8)%4]}`;
- const far=view.h>28,n=sum(()=>S.offers.length+(S.fo?1:0)),key=[S.rep.toFixed(1),S.cur,far,S.sites.length,speed,S.paid.length,Sim.prog(Sim.nextGoal()),n,tab,mute].join();if(key===hs)return;hs=key;
+ /* Hinweis am Reiter: Rate fällig oder Projekt bezahlbar */
+ const pn=Sim.pdue()||Object.keys(PROJ).some(k=>Sim.pcan(k)&&S.cash>=Sim.rate(k));
+ const far=view.h>28,n=sum(()=>S.offers.length+(S.fo?1:0)),key=[S.rep.toFixed(1),S.cur,far,S.sites.length,speed,S.paid.length,Sim.prog(Sim.nextGoal()),n,tab,mute,pn,S.proj&&S.proj.k+S.proj.got+'/'+S.proj.paid,Sim.pdone(),Object.keys(PROJ).some(k=>Sim.pcan(k))].join();if(key===hs)return;hs=key;
  const sb=$('#sites');sb.hidden=S.sites.length<2;if(S.sites.length>1)sb.innerHTML=S.sites.map((q,i)=>`<button data-a="site:${i}" class="${i===S.cur&&!far?'on':''}">${ic(i?'flug':'hall')}${nm(i)}</button>`).join('')+`<button data-a="map" class="${far?'on':''}" aria-label="Überblick">${ic('map')}</button>`;
  $('#stars').innerHTML=`<b style="color:#fff;font:800 20px 'Barlow Condensed',sans-serif">${S.rep.toFixed(1).replace('.',',')}</b><svg viewBox="0 0 24 24" style="color:var(--ye);width:18px;height:18px"><path d="${IC.star}"/></svg>`;
  $('#speed').innerHTML=[0,1,2,4].map(s=>`<button data-a="speed:${s}" class="${speed===s?'on':''}" aria-label="${s?s+'-fach':'Pause'}">${s?s+'×':'<svg class="i" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg>'}</button>`).join('');
- const g=Sim.nextGoal();$('#goal').innerHTML=ic('flag')+`<span>${g?g.n:'Alle Ziele geschafft. Der Hof gehört dir.'}</span>${g&&Sim.prog(g)?`<b>${Sim.prog(g).replace(/[() ]/g,'')}</b>`:''}`;
- $('#tabs').innerHTML=TABS.map(([i,l,s])=>`<button data-a="tab:${i}" class="${tab===i?'on':''}">${ic(s)}<span>${l}</span>${i==='auftraege'&&n?`<i>${n}</i>`:''}</button>`).join('')}
+ const p=S.proj,g=Sim.nextGoal(),fr=!p&&Object.keys(PROJ).some(k=>Sim.pcan(k));$('#goal').dataset.a=p||!g&&fr?'pgo':'goals';$('#goal').innerHTML=ic('flag')+(p?`<span>${PROJ[p.k].n}</span><b>${Sim.pdue()?'Rate':p.got+'/'+PROJ[p.k].need}</b>`:`<span>${g?g.n:fr?'Such dir ein Stadtprojekt aus':'Alle Ziele geschafft. Der Hof gehört dir.'}</span>${g&&Sim.prog(g)?`<b>${Sim.prog(g).replace(/[() ]/g,'')}</b>`:''}`);
+ $('#tabs').innerHTML=TABS.map(([i,l,s])=>`<button data-a="tab:${i}" class="${tab===i?'on':''}">${ic(s)}<span>${l}</span>${i==='auftraege'&&n?`<i>${n}</i>`:i==='verkehr'&&pn?'<i>!</i>':''}</button>`).join('')}
 /* --- Karten --- */
 const rt=o=>ROUTES[o.route].n+(o.out?' → '+ROUTES[o.out].n:'');
 /* Kurze Karte, Antippen zeigt Einzelheiten */
@@ -747,7 +832,7 @@ const goB=(a,l,dis,mut)=>`<button class="btn ${mut?'':'p'} go" data-a="${a}" ${d
 function offerCard(o){const c=Sim.check(o),cl=CLIENTS.find(q=>q.id===o.client),g=CARGO[o.k],id='o'+o.id,op=open_===id,zt=`${when(o.tin)} bis ${when(o.tout)}`;
  if(o.shady)return card(id,'sh','#777','Keine Papiere','',eu(o.pay),`${wo()}<strong>${o.n} Kisten</strong> über Nacht`,`<span class="no">Polizei-Risiko ${Sim.risk()} %</span>`,op?'':goB('op:'+id,'Ansehen'),`<div class="g"><span><u>Kommt</u> ${when(o.tin)}</span><span><u>Geht</u> ${when(o.tout)}</span><span class="${c.fits?'':'no'}">${c.fits?'Platz ist da':'Nur '+Math.max(0,c.free)+' Plätze frei'}</span></div><div class="a"><button class="btn p f" data-a="acc:${o.id}" ${c.cap<o.n?'disabled':''}>Annehmen</button><button class="btn" data-a="dec:${o.id}">Ablehnen</button></div>`);
  const eng=c.dock!==null&&c.dock>=S.docks,fit=c.need?'<span class="no">Videoüberwachung fehlt</span>':!c.cap?`<span class="no">${KINDS[g.rack].n} fehlt</span>`:!c.fits?`<span class="no">${c.free>0?`nur ${c.free} frei`:'kein Platz'}</span>`:eng?'<span class="warn">Rampe eng</span>':'<span class="ok">passt</span>';
- return card(id,'',cl.col,cl.n,o.kom?'Kombi':o.sea?(o.sea===1?'+35 %':'+20 %'):'',eu(o.pay),`${wo()}<strong>${o.n} × ${g.n}</strong> · ${fit}`,zt,goB('acc:'+o.id,'Annehmen',c.need||c.cap<o.n,!c.fits),`<div class="g"><span><u>Weg</u> ${rt(o)}</span><span><u>Sofort</u> ${eu(o.pay*.25)}</span><span><u>Lager</u> ${Math.max(0,c.free)} Plätze frei</span><span><u>Rampe</u> ${c.dock===null?'nicht nötig':eng?'wird eng':'frei'}</span>${o.kom?`<span style="grid-column:1/3">Kommt ${am(Sim.k)} an, geht ${am(o.via)} raus</span>`:''}${o.sea?`<span style="grid-column:1/3">${o.sea===1?'Saison: zahlt 35 % mehr':'Vorsaison: lagert lange, zahlt 20 % mehr'}</span>`:''}</div><div class="a"><button class="btn f" data-a="dec:${o.id}">Ablehnen</button></div>`)}
+ return card(id,'',cl.col,cl.n,S.proj&&!Sim.pdue()&&PROJ[S.proj.k].m(o)?'Stadt':o.eil?'Eilauftrag':o.kom?'Kombi':o.sea?(o.sea===1?'+35 %':'+20 %'):'',eu(o.pay),`${wo()}<strong>${o.n} × ${g.n}</strong> · ${fit}`,zt,goB('acc:'+o.id,'Annehmen',c.need||c.cap<o.n,!c.fits),`<div class="g"><span><u>Weg</u> ${rt(o)}</span><span><u>Sofort</u> ${eu(o.pay*.25)}</span><span><u>Lager</u> ${Math.max(0,c.free)} Plätze frei</span><span><u>Rampe</u> ${c.dock===null?'nicht nötig':eng?'wird eng':'frei'}</span>${o.kom?`<span style="grid-column:1/3">Kommt ${am(Sim.k)} an, geht ${am(o.via)} raus</span>`:''}${o.sea?`<span style="grid-column:1/3">${o.sea===1?'Saison: zahlt 35 % mehr':'Vorsaison: lagert lange, zahlt 20 % mehr'}</span>`:''}</div><div class="a"><button class="btn f" data-a="dec:${o.id}">Ablehnen</button></div>`)}
 function frameCard(f){const c=Sim.checkFrame(f),cl=CLIENTS.find(q=>q.id===f.client),id='f'+Sim.k,op=open_===id;return card(id,'',cl.col,cl.n,'Großvertrag',eu(f.each*f.count+f.bonus),`${wo()}<strong>${f.count} × ${f.n} ${CARGO[f.k].n}</strong> · <span class="${c.fits?'ok':'no'}">${c.fits?'passt':`nur ${Math.max(0,c.free)} frei`}</span>`,`alle ${f.gap} Tage ab ${when(f.t0)}`,op?'':goB('op:'+id,'Ansehen'),`<div class="g"><span><u>Pro Lieferung</u> ${eu(f.each)}</span><span><u>Prämie</u> ${eu(f.bonus)}</span><span style="grid-column:1/3"><u>Weg</u> ${ROUTES[f.route].n}</span><span style="grid-column:1/3"><u>Bei zwei Verspätungen kündigt der Kunde.</u></span></div><div class="a"><button class="btn p f" data-a="facc:${Sim.k}" ${c.cap<f.n?'disabled':''}>Vertrag schließen</button><button class="btn" data-a="fdec:${Sim.k}">Ablehnen</button></div>`)}
 function conCard(c){const fr=c.fr&&S.frames.find(q=>q.id===c.fr);const cl=CLIENTS.find(q=>q.id===c.client),g=CARGO[c.k],bk=c.st==='booked',late=S.t>c.due;const inn=c.st==='in'?S.racks.reduce((a,r)=>a+r.s.filter(q=>q&&q.c===c.id&&!q.res).length,0):0;const w=S.veh.find(v=>v.con===c.id&&v.st==='queue');
  const st=c.st==='transit'?`Unterwegs hierher, kommt ${when(c.arr)}`:c.st==='stored'&&c.via!==undefined?`Eingelagert, muss bis ${when(c.tout)} ${zu(c.via)}`:w===0?'':bk?`Kommt ${when(c.tin)}`:c.st==='in'?(w?'Wartet auf eine Rampe':c.full?'Kein Platz im Lager':`Wird entladen, ${inn}/${c.n}`):c.st==='stored'?`Eingelagert, geht ${when(c.tout)}`:(w?'Wartet auf eine Rampe':`Wird beladen, ${c.o}/${c.n}`);
@@ -768,7 +853,13 @@ const W={
  orte(){const T=SITES[1];if(S.sites.length<2)return item('flug',T.n,T.d,S.rep<T.rep?`<span class="btn" style="opacity:.6">ab ${T.rep} ★</span>`:buy('bsite',T.cost))+`<p>Was dort anders ist:</p><p style="color:var(--mut);font-weight:500">Eigene Kunden mit eiliger Ware, die oft nur einen halben Tag liegt. Frachtflugzeuge statt Zug und Schiff. Dazu Kombi-Aufträge: Die Ware kommt an einem Standort an und geht am anderen raus. Du startest dort mit mittlerer Halle, zwei Rampen und drei Staplern. Voraussetzung ist die große Halle in Süd.</p>`;
   return S.sites.map((_,k)=>Sim.with(k,()=>{let c=0,b=0;S.racks.forEach(r=>{c+=Sim.capOf(r);b+=r.s.filter(Boolean).length});const p=c?b/c*100:0;return`<article class="tk"><div class="h">${ic(k?'flug':'hall')}<b>${SITES[k].n}</b></div><div class="g"><span>${STAGES[S.stage].n}</span><span>${S.forks.length} Stapler, ${S.docks} Rampen</span><span>${b} von ${c} Plätzen belegt</span><span>${S.cons.length} Aufträge laufen</span></div><div class="bar"><i style="width:${p}%"></i></div><div class="a"><button class="btn f" data-a="site:${k}">Auf der Karte zeigen</button></div></article>`})).join('')+`<button class="btn ${S.autoMove?'on':''}" style="width:100%" data-a="amove">Kombi-Ware automatisch verlagern: ${S.autoMove?'an':'aus'}</button><p style="color:var(--mut);font-weight:500">Verlagert wird mit einem freien eigenen Lkw. Ist keiner da, fährt nach anderthalb Stunden eine Spedition, zum Beispiel ${eu(Sim.hire(10))} für 10 Paletten. Andere eingelagerte Ware verschiebst du über die Auftragskarte.</p>`},
  strecke(){return Sim.with(0,()=>Object.entries(ROUTES).filter(([k])=>k!=='flug'||S.sites.length>1).map(([k,r])=>item(k==='stadt'?'van':r.veh,r.n,r.d+(k==='bahn'?' Unterhalt 180 € am Tag.':k==='hafen'?' Unterhalt 320 € am Tag.':''),S.routes[k]||k==='flug'?'<span class="ok">Offen</span>':S.rep<r.rep?`<span class="btn" style="opacity:.6">ab ${String(r.rep).replace('.',',')} ★</span>`:buy('route:'+k,r.cost))).join(''))},
- kunden(){return`<button class="btn" style="width:100%" data-a="season">Saisonkalender</button>`+CLIENTS.filter(c=>!c.o||S.sites.length>1).map(c=>{const l=Sim.lvl(c.id),un=c.rep>S.rep;return`<div class="it" style="padding:6px 0;${un?'opacity:.5':''}"><i class="sw" style="background:${c.col}"></i><div><b>${c.n}</b><p>${c.o?'Flughafen, ':''}${CARGO[c.k].n}, stark im ${SEAS[c.s]}${un?`, ruft ab ${String(c.rep).replace('.',',')} ★ an`:l?`, Stammkunde Stufe ${l}: zahlt ${l*5} % mehr`:''}</p></div></div>`}).join('')}};
+ stadt(){const z=q=>Math.round(q).toLocaleString('de-DE'),n=Sim.pdone(),i=Sim.rank(),N=RANKS[i+1],p=S.proj;
+  const rk=`<div class="rk">${ic('hall')}<div><span class="n"><b>${RANKS[i][0]}</b><em>${N?`dann ${N[0]}`:'höchster Rang'}</em></span><div class="bar"><i style="width:${N?Math.min(100,S.st.pal/N[1]*100):100}%"></i></div><small>${N?`${z(S.st.pal)} von ${z(N[1])} Paletten${N[2]?`, ${n} von ${N[2]} Projekt${N[2]>1?'en':''}`:''}`:z(S.st.pal)+' Paletten bewegt'}</small></div></div>`;
+  let run='';if(p){const P=PROJ[p.k],w=Sim.pdue(),lo=q=>Math.round(P.need*q/3);
+   run=`<article class="tk pj"><div class="h">${ic(P.ic)}<b>${P.n}</b><small>${PHASE[p.paid-1]}</small></div><div class="sg">${[0,1,2].map(q=>`<span><i style="width:${clamp((p.got-lo(q))/(lo(q+1)-lo(q)),0,1)*100}%"></i></span>`).join('')}</div><div class="g"><span style="grid-column:1/3"><strong>${p.got} von ${P.need}</strong> ${P.u}</span><span style="grid-column:1/3"><u>Danach:</u> ${P.g}</span></div><div class="a">${w?`<button class="btn ${S.cash>=Sim.rate(p.k)?'p':''} f" data-a="ppay">${p.paid+1}. Rate zahlen, ${eu(Sim.rate(p.k))}</button>`:''}<button class="btn ${w?'':'f'}" data-a="pmap:${p.k}">${w?'Karte':'Auf der Karte zeigen'}</button></div></article>`}
+  const li=Object.keys(PROJ).filter(k=>!p||k!==p.k).map(k=>{const P=PROJ[k],d=S.pd[k];return item(P.ic,P.n,d?P.g:`${P.g} <span class="nd">Braucht ${P.need} ${P.u}.</span>`,d?`<button class="btn" data-a="pmap:${k}">Fertig</button>`:p?`<span class="btn" style="opacity:.6">${eu(P.cost)}</span>`:!Sim.pstar()?`<span class="btn" style="opacity:.6">ab ${PREP} ★</span>`:!Sim.pfree(k)?`<button class="btn" disabled>${P.vor}</button>`:buy('pstart:'+k,Sim.rate(k),0,'3 × '+eu(Sim.rate(k))))}).join('');
+  return run+rk+(p||n>=4?'':'<p class="hint">Such dir ein Projekt aus. Du zahlst in drei Raten, dazwischen zählt jede pünktlich gelieferte passende Palette.</p>')+li+'<button class="btn" style="width:100%;margin-top:6px" data-a="goals">Alle Ziele ansehen</button>'},
+ kunden(){return`<button class="btn" style="width:100%" data-a="season">Saisonkalender</button>`+CLIENTS.filter(c=>(!c.o||S.sites.length>1)&&(!c.pj||S.pd[c.pj])).map(c=>{const l=Sim.lvl(c.id),un=c.rep>S.rep;return`<div class="it" style="padding:6px 0;${un?'opacity:.5':''}"><i class="sw" style="background:${c.col}"></i><div><b>${c.n}</b><p>${c.o?'Flughafen, ':''}${c.eil?'Eilaufträge, doppelter Preis':CARGO[c.k].n+', stark im '+SEAS[c.s]}${un?`, ruft ab ${String(c.rep).replace('.',',')} ★ an`:l?`, Stammkunde Stufe ${l}: zahlt ${l*5} % mehr`:''}</p></div></div>`}).join('')}};
 const V={
  auftraege(){const two=S.sites.length>1,use=k=>!two||flt==='all'||+flt===k;
   const con=all(k=>{const sn={};return S.cons.slice().sort((a,b)=>a.tin-b.tin).filter(c=>{if(!c.fr||c.st!=='booked')return true;if(sn[c.fr])return false;return sn[c.fr]=1}).map(c=>({k,t:c.st==='booked'?c.tin:c.due,h:conCard(c)}))}).sort((a,b)=>a.t-b.t);
@@ -793,7 +884,7 @@ function sheet(){const s=$('#sheet');s.hidden=!tab;if(!tab)return;s.setAttribute
  const nO=sum(()=>S.offers.length+(S.fo?1:0)),nC=sum(()=>S.cons.length),sh=SUB[tab].map(([k,l])=>`<button data-a="seg:${k}" class="${sub[tab]===k?'on':''}">${l}${tab==='auftraege'&&(k==='neu'?nO:nC)?`<i>${k==='neu'?nO:nC}</i>`:''}</button>`).join('');if(sh!==shg){shg=sh;s.querySelector('.seg').innerHTML=sh}
  const b=$('#body'),h=V[tab]();dirty=false;if(h===shh)return;shh=h;const y=b.scrollTop;b.innerHTML=h;b.scrollTop=y}
 let shh='',shg='';
-const SUB={auftraege:[['neu','Anfragen'],['lauf','Laufend']],bauen:[['regale','Regale'],['halle','Halle'],['stapler','Stapler']],technik:['Lager','Stapler','Fuhrpark','Büro','Wache'].map(q=>[q,q]),verkehr:[['fuhr','Fuhrpark'],['strecke','Strecken'],['orte','Standorte'],['kunden','Kunden']],kasse:[['heute','Heute'],['fix','Fixkosten'],['bank','Bank']]};
+const SUB={auftraege:[['neu','Anfragen'],['lauf','Laufend']],bauen:[['regale','Regale'],['halle','Halle'],['stapler','Stapler']],technik:['Lager','Stapler','Fuhrpark','Büro','Wache'].map(q=>[q,q]),verkehr:[['fuhr','Fuhrpark'],['strecke','Strecken'],['orte','Standorte'],['kunden','Kunden'],['stadt','Stadt']],kasse:[['heute','Heute'],['fix','Fixkosten'],['bank','Bank']]};
 /* Blatt ziehen: hoch vergrößert, runter verkleinert oder schließt */
 {const hd=$('#sheet header');let y0=null,mv=0;hd.addEventListener('pointerdown',e=>{y0=e.clientY;mv=0});addEventListener('pointermove',e=>{if(y0!==null)mv=e.clientY-y0});addEventListener('pointerup',()=>{if(y0===null)return;y0=null;if(mv<-24){big=true;sheet()}else if(mv>24){if(big){big=false;sheet()}else A.close()}});addEventListener('pointercancel',()=>{y0=null});hd.addEventListener('click',e=>{if(Math.abs(mv)>10){e.stopPropagation();mv=0}},true)}
 /* --- Dialoge --- */
@@ -803,7 +894,8 @@ function closeM(){$('#modal').innerHTML='';fast=1}
 function title(){const l=cl||local();play=false;$('#hud').hidden=$('#tabs').hidden=true;tab=null;sheet();
  $('#modal').innerHTML=`<div class="modal"><div class="w"><h1>Rampe Süd</h1><p>Eine kleine Halle am Kanal, ein Stapler, kaum Geld. Mach daraus den größten Umschlagplatz Frankens.</p>${l&&!l.over?`<button class="btn p" data-a="cont">Weiterspielen, Tag ${Math.floor(l.t/DAY)+1}</button>`:''}<button class="btn ${l&&!l.over?'':'p'}" style="${l&&!l.over?'color:var(--ink)':''}" data-a="new:relax">${l&&!l.over?'Neu: ':''}Gemütlich</button><button class="btn" style="color:var(--ink)" data-a="new:std">${l&&!l.over?'Neu: ':''}Standard</button><button class="btn" style="background:none;color:#fff;min-height:44px;margin:0" data-a="xin">Spielstand einfügen</button><small>Gemütlich: Die Bank rettet dich immer. Standard: Pleite oder zweite Razzia heißt Schluss.</small></div></div>`}
 function start(s,mode){let up=0;if(s)up=Sim.load(s);else Sim.fresh(mode);cl=null;play=true;speed=1;closeM();stopPlace();hs='';$('#hud').hidden=$('#tabs').hidden=false;home();view.h=innerWidth<innerHeight?15.5:9.5;place();resetGfx();hud();save();
- if(up)dialog('Neu in Version 1.3','<p><b>Eine Karte:</b> Süd und Flughafen liegen jetzt an derselben Straße. Wisch einfach hinüber oder tippe oben auf einen Standort. Das Kartensymbol zeigt beide.</p><p><b>Eine Auftragsliste:</b> Alle Anfragen stehen zusammen und lassen sich nach Standort filtern.</p>'+(up===3?'<p>Dein Spielstand läuft einfach weiter.</p>':''));
+ if(up===4)dialog('Neu: Stadtprojekte','<p>Unter <b>Verkehr, Stadt</b> baust du ab 4 Sternen ein Volksfest, einen größeren Hafen, ein Klinikum und eine Landebahn.</p><p>Du zahlst in drei Raten, dazwischen zählt jede pünktlich gelieferte passende Palette. Dazu gibt es Ränge für deinen Betrieb.</p><p>Dein Spielstand läuft einfach weiter.</p>');
+ else if(up)dialog('Neu in Version 1.3','<p><b>Eine Karte:</b> Süd und Flughafen liegen jetzt an derselben Straße. Wisch einfach hinüber oder tippe oben auf einen Standort. Das Kartensymbol zeigt beide.</p><p><b>Eine Auftragsliste:</b> Alle Anfragen stehen zusammen und lassen sich nach Standort filtern.</p>'+(up===3?'<p>Dein Spielstand läuft einfach weiter.</p>':''));
  if(up&&up<3)dialog('Neu im Spiel','<p><b>Zweiter Standort:</b> Unter Verkehr, Standorte eröffnest du eine Halle am Flughafen. Dort landen Frachtflugzeuge.</p><p><b>Verlagern:</b> Du schickst Ware per Lkw von einer Halle in die andere. Kombi-Aufträge leben davon und zahlen extra.</p>'+(up===1?'<p><b>Außerdem:</b> eigene Lkw, Großverträge und Saisongeschäft.</p>':'')+'<p>Dein Spielstand läuft einfach weiter.</p>');
  if(!s)dialog('Dein erster Tag','<p>Unter <b>Aufträge</b> warten Kunden. Der Zettel sagt dir, ob die Ware ins Lager passt und ob eine Rampe frei ist.</p><p>Lkw kommen und gehen von selbst, die Stapler auch. Du entscheidest, was rein darf und wo die Regale stehen.</p>','Aufträge ansehen',()=>{tab='auftraege';sheet();hud()})}
 /* --- Bauen --- */
@@ -821,6 +913,7 @@ const at=k=>Sim.with(k,()=>{const h=Sim.hall();return[h.x0+h.w/2+.6+OX*k,h.z0+h.
 let anim=null;const fly=(x,z,h=view.h)=>{anim={x,z,h}},home=()=>{anim=null;[view.x,view.z]=at(S.cur);place()};
 const wide=()=>innerWidth<innerHeight;
 const A={
+ ppay(){if(!say(Sim.payProj()))snd.build();sheet();hud()},pstart(k){if(!say(Sim.payProj(k))){snd.goal();A.pmap(k)}sheet();hud()},pmap(k){stopPlace();big=false;fly(PROJ[k].x,PROJ[k].z+({volks:5,hafen:-3}[k]??3),k==='bahn2'?17:13);sheet()},pgo(){closeM();dlgCb=null;tab='verkehr';sub.verkehr='stadt';$('#body').scrollTop=0;sheet();hud()},
  site(k){k=+k;if(k>=S.sites.length)return;stopPlace();Sim.view(k);fly(...at(k),wide()?15.5:10.5);dirty=true;hud()},
  map(){stopPlace();fly(OX/2+9.5,9,clamp(27/Math.min(1.4,innerWidth/innerHeight),24,60));hud()},flt(f){flt=f;$('#body').scrollTop=0;sheet()},
  bsite(){if(say(Sim.buySite()))return;snd.goal();tab=null;sheet();buildStatic();Sim.with(1,drawRacks);A.site(1);dialog('Willkommen am Flughafen','<p>Deine zweite Halle steht ein Stück weiter an derselben Straße. Wisch hinüber oder tippe oben auf einen Standort.</p><p>Stell zuerst Regale für die Ware auf, die hier gefragt ist: Kühlware und Elektronik fliegen am liebsten.</p>','Aufträge ansehen',()=>{tab='auftraege';sub.auftraege='neu';sheet();hud()})},
@@ -828,7 +921,7 @@ const A={
  facc(k){if(!say(Sim.with(+k,()=>Sim.acceptFrame())))snd.goal();sheet();hud()},fdec(k){Sim.with(+k,()=>{S.fo=null});sheet();hud()},own(i){say(atC(i,()=>Sim.setOwn(+i)));sheet()},
  truck(k){if(!say(Sim.buyTruck(k))){snd.goal();const f=S.fleet[S.fleet.length-1];toast(`${f.name} fährt ab jetzt für dich.`,'good');fly(-1,20)}sheet();hud()},fix(i){if(!say(Sim.fixTruck(+i)))snd.build();sheet()},auto(){S.autoOwn=S.autoOwn?0:1;sheet()},
  tsell(i){const f=S.fleet.find(q=>q.id===+i);if(f)dialog('Lkw verkaufen?',`<p>Für den Lkw von ${f.name} bekommst du ${eu(TRUCKS[f.kind].cost*.5*f.cond/100)}.</p>`,'Behalten',null,`<button class="btn" style="color:var(--rd)" data-a="tsell2:${i}">Verkaufen</button>`)},tsell2(i){if(!say(Sim.sellTruck(+i)))snd.cash();closeM();sheet()},
- season(){const n=Sim.sea(),left=SDAYS-Math.floor(S.t/DAY)%SDAYS;dialog('Saisonkalender',`<p>Jetzt ist ${SEAS[n]}, noch ${left} ${left===1?'Tag':'Tage'}. Saisonkunden rufen öfter an und zahlen 35 % mehr. Drei Tage vorher wollen sie schon einlagern.</p>`+SEAS.map((s,i)=>`<div class="kv" style="${i===n?'font-weight:700':''}"><span>${s}</span><span style="text-align:right">${CLIENTS.filter(c=>c.s===i&&(!c.o||S.sites.length>1)).map(c=>c.n).join(', ')}</span></div>`).join('')+'<br>','Schließen')},
+ season(){const n=Sim.sea(),left=SDAYS-Math.floor(S.t/DAY)%SDAYS;dialog('Saisonkalender',`<p>Jetzt ist ${SEAS[n]}, noch ${left} ${left===1?'Tag':'Tage'}. Saisonkunden rufen öfter an und zahlen 35 % mehr. Drei Tage vorher wollen sie schon einlagern.</p>`+SEAS.map((s,i)=>`<div class="kv" style="${i===n?'font-weight:700':''}"><span>${s}</span><span style="text-align:right">${CLIENTS.filter(c=>c.s===i&&(!c.pj||S.pd[c.pj])&&(!c.o||S.sites.length>1)).map(c=>c.n).join(', ')}</span></div>`).join('')+'<br>','Schließen')},
  tab(t){tab=tab===t?null:t;open_='';dirty=true;$('#body').scrollTop=0;sheet();hud()},close(){tab=null;big=false;sheet();hud()},seg(s){sub[tab]=s;open_='';$('#body').scrollTop=0;sheet()},op(i){open_=open_===i?'':i;sheet();const e=$('.oc.op');if(e)e.scrollIntoView({block:'nearest'})},grow(){big=!big;sheet()},speed(s){speed=+s;hud()},
  acc(i){const r=atC(i,()=>Sim.accept(+i));if(!say(r))snd.cash();sheet();hud()},dec(i){atC(i,()=>Sim.decline(+i));sheet();hud()},
  sh(i,d){say(atC(i,()=>Sim.shift(+i,+d)));sheet()},prio(i){atC(i,()=>{const c=S.cons.find(q=>q.id===+i);if(c)c.prio=c.prio?0:1});sheet()},dk(i){atC(i,()=>{const c=S.cons.find(q=>q.id===+i);if(c)c.dock=c.dock+1>=S.docks?-1:c.dock+1});sheet()},
@@ -866,7 +959,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();anim=null;const a=ground(e.cl
 addEventListener('keydown',e=>{if(!play)return;const k=e.key;if(k===' '&&e.target===document.body){speed=speed?0:1;hud();e.preventDefault()}else if('124'.includes(k)){speed=+k;hud()}else if(k==='Escape'){place_?stopPlace():A.close()}else if(k==='r'&&place_)A.prot();else if(k==='Enter'&&place_&&!place_.err&&e.target===document.body)A.pok()});
 /* --- Marken --- */
 const mk={};
-function marks(){const box=$('#marks'),seen={},far=view.h>28;if(play&&!far)Sim.each(site=>S.veh.forEach(v=>{if(v.st!=='dock'&&v.st!=='queue')return;const c=S.cons.find(q=>q.id===v.con),m=vehG[v.id];if(!c||!m)return;let x=m.position.x,y=2.6,z=m.position.z;if(v.st==='queue'&&(v.kind==='flug'||v.kind==='schiff'||v.kind==='zug'))return;if(v.kind==='flug')y=5;else if(v.kind==='zug')z=9;else if(v.kind==='schiff'){y=3;x=6}
+function marks(){const box=$('#marks'),seen={},far=view.h>28;if(play&&!far)Sim.each(site=>S.veh.forEach(v=>{if(v.st!=='dock'&&v.st!=='queue')return;const c=S.cons.find(q=>q.id===v.con),m=vehG[v.id];if(!c||!m)return;let x=m.position.x,y=2.6,z=m.position.z;if(v.st==='queue'&&(v.kind==='flug'||v.kind==='schiff'||v.kind==='zug'))return;if(v.kind==='flug')y=5;else if(v.kind==='zug')z=9;else if(v.kind==='schiff'){y=3;x=v.dock==='s2'?-12:6}
   const[a,b]=toScr(x+OX*site,y,z);if(a<-50||a>innerWidth+50||b<-20||b>innerHeight+20)return;
   seen[v.id]=1;let e=mk[v.id];if(!e){e=mk[v.id]=document.createElement('button');e.dataset.a='vp:'+c.id;box.append(e)}
   const inn=v.dir==='in'?c.n-(c.i-S.forks.filter(f=>f.job&&f.job.con===c.id&&f.st==='get').reduce((a,f)=>a+f.job.sl.length,0)):c.o;const bad=c.full&&v.dir==='in'||S.t>c.due;
