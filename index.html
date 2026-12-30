@@ -113,6 +113,7 @@ h3{font:800 18px 'Barlow Condensed',sans-serif;margin:14px 0 2px}
 @media(max-height:480px) and (orientation:landscape){#sheet{height:auto;max-height:none;top:0;bottom:54px;border-radius:16px 0 0 0}#sheet header{padding-top:8px}#grip{display:none}}
 .rk{display:flex;gap:10px;align-items:center;margin:2px 0 9px;color:var(--ink)}.rk>svg{width:34px;height:34px;color:var(--or);flex:none}.rk>div{flex:1}.rk .n{display:flex;align-items:baseline;gap:8px}.rk b{font:800 21px/1 'Barlow Condensed',sans-serif}.rk em{font-style:normal;margin-left:auto;font-size:12.5px;color:var(--mut)}.rk .bar{margin:4px 0 3px}.rk .bar i{background:var(--or)}.rk small{font-size:12.5px;color:var(--mut);font-weight:500}
 .pj .h small{font:600 12px Barlow,sans-serif;background:var(--ye);border-radius:5px;padding:2px 7px}.pj .g strong{font-weight:700}.sg{display:flex;gap:4px;padding:9px 10px 0}.sg span{flex:1;height:9px;border-radius:4px;background:#e6dfcf;overflow:hidden}.sg i{display:block;height:100%;background:var(--te)}.nd{color:var(--ink);font-weight:600}
+.qh{font:800 23px/36px 'Barlow Condensed',sans-serif;margin:0 0 0 4px}.qb{display:flex;gap:8px;margin-top:10px}.qb .btn{padding:0 8px;font-size:14px}#sheet.haus .seg{background:none;padding:0}@media(max-width:819px) and (orientation:portrait){#sheet.haus:not(.big){height:auto;max-height:47%}}
 </style></head><body>
 <canvas id="cv" aria-label="Spielfeld"></canvas>
 <div id="marks"></div>
@@ -143,6 +144,8 @@ const CARGO={
  chemie:{n:'Gefahrgut',rack:'gefahr',m:2.3,col:'#e2b615'},
  elektro:{n:'Elektronik',rack:'regal',m:1.9,col:'#7a63d2',need:'kamera'},
  sperr:{n:'Sperrgut',rack:'block',m:1.9,col:'#c2603a'},
+ mehl:{n:'Mehl',rack:'regal',m:0,col:'#efe6d2'},
+ brot:{n:'Brot',rack:'regal',m:0,col:'#c9762c'},
  heikel:{n:'Unbeschriftet',rack:'regal',m:0,col:'#3a3d49'}};
 const ROUTES={
  stadt:{n:'Stadtverkehr',veh:'lkw',min:2,max:8,pay:1,cost:0,rep:0,d:'Kleine Lkw aus der Region.'},
@@ -236,6 +239,8 @@ const PROJ={
  hafen:{n:'Kanalhafen ausbauen',ic:'schiff',cost:450000,need:100,u:'Paletten Sperrgut',g:'Zwei Schiffe gleichzeitig, mehr Schiffsaufträge.',x:-9,z:1,pre:'hafen',vor:'nach Kai',m:c=>c.k==='sperr'?c.n:0},
  klinik:{n:'Klinikum bauen',ic:'plus',cost:600000,need:30,u:'pünktliche Lieferungen Kühlware oder Gefahrgut',g:'Eilaufträge: kurze Lagerzeit, doppelter Preis.',x:1,z:-19,m:c=>c.k==='frisch'||c.k==='chemie'?1:0},
  bahn2:{n:'Neue Landebahn',ic:'flug',cost:900000,need:400,u:'Paletten Luftfracht',g:'Größere Flugzeuge mit bis zu 28 Paletten.',x:50,z:-22,pre:'flug',vor:'nach Flughafen',m:c=>c.route==='flug'||c.out==='flug'?c.n:0}};
+/* Eigene Bäckerei: n = Paletten Brot am Tag, b = Ladung je Fahrt, up = Löhne und Strom am Tag */
+const BAK=[{n:6,b:6,cost:60000,up:900},{n:12,b:12,cost:90000,up:1800},{n:24,b:12,cost:150000,up:3600}],BSTAGE=3,MEHL=600,EILMEHL=840,BROT=1300,BCOL='#c98f2b';
 const PREP=4,PHASE=['Fundament','Rohbau','Ausbau'];
 /* Rang: bewegte Paletten und fertige Stadtprojekte */
 const RANKS=[['Schuppen',0,0],['Lagerhaus',250,0],['Stadtlager',1000,0],['Umschlagplatz',2500,0],['Großlager',4500,1],['Drehkreuz',7000,2],['Frankenlager',10000,4]];
@@ -253,10 +258,10 @@ const Sim={
  view(k){Sim.use(k);S.cur=k},
  on:{},emit(e,...a){(Sim.on[e]||(()=>{}))(...a)},
  init2(s){if(!s.sites){s.sites=[null];s.cur=0;s.autoMove=1}for(const k of['kombi','luft'])s.st[k]=s.st[k]||0;s.fleet=s.fleet||[];s.frames=s.frames||[];s.fo=s.fo||null;s.nextF=s.nextF||0;s.paid=s.paid||[];if(s.autoOwn===undefined)s.autoOwn=1;for(const k of['tours','frames','fperf'])s.st[k]=s.st[k]||0},
- migrate(s){if(s.v>=5)return 0;const up=s.v<4?Sim.migrate4(s):4;s.pd={};s.proj=null;s.rang=Sim.rank(s);s.v=5;return up},
+ migrate(s){if(s.v>=6)return 0;let up=5;if(s.v<5){up=s.v<4?Sim.migrate4(s):4;s.pd={};s.proj=null;s.rang=Sim.rank(s)}s.bk=null;s.v=6;return up},
  migrate4(s){if(s.v===3){s.v=4;return 3}if(s.v===2){Sim.init2(s);s.v=4;return 2}const neu=['Kaufe deinen ersten eigenen Lkw','Schließe einen Großvertrag ab','Fahre 10 eigene Touren','Erfülle einen Großvertrag ohne Verspätung'];const alt=GOALS.slice(0,-8).filter(g=>!neu.includes(g.n));s.paid=alt.slice(0,s.goal).map(g=>g.n);s.goal=0;Sim.init2(s);s.v=4;return 1},
  fresh(mode){
-  Sim.k=0;Sim.blks={};S={v:5,pd:{},proj:null,rang:0,mode,t:7*H,cash:mode==='relax'?6500:4500,loan:0,rescued:0,rep:.3,stage:0,docks:1,racks:[],forks:[],routes:{stadt:1},tech:{},cons:[],offers:[],xp:{},heat:4,raids:0,cut:0,ev:null,goal:0,nextOffer:7*H+5,uid:1,
+  Sim.k=0;Sim.blks={};S={v:6,bk:null,pd:{},proj:null,rang:0,mode,t:7*H,cash:mode==='relax'?6500:4500,loan:0,rescued:0,rep:.3,stage:0,docks:1,racks:[],forks:[],routes:{stadt:1},tech:{},cons:[],offers:[],xp:{},heat:4,raids:0,cut:0,ev:null,goal:0,nextOffer:7*H+5,uid:1,
    today:{},hist:[],st:{acc:0,stored:0,done:0,late:0,fail:0,best:0,pal:0},over:null,noshady:4*DAY};Sim.init2(S);
   Sim.addRack('regal',12,11,0);Sim.addRack('regal',14,11,0);Sim.addFork();
   Sim.map();
@@ -286,6 +291,30 @@ const Sim={
   else if(k==='hafen'){const c=CLIENTS.filter(c=>c.r.includes('hafen')&&c.rep<=S.rep&&can(c))[0];if(c)S.offers.push(Sim.mk(c,'hafen',20,S.t+rnd(3,8)*H,2))}
   else{const c=CLIENTS.filter(c=>c.o&&can(c))[0];if(c)Sim.air(c,1)}})},
  eil(){const ks=['frisch','chemie'].filter(k=>Sim.cap(CARGO[k].rack));if(!ks.length)return 0;const c={...CLIENTS.find(q=>q.eil),k:pick(ks)},o=Sim.mk(c,'stadt',ri(3,8),S.t+rnd(2.5,5)*H,rnd(.25,.5));o.pay*=2;o.eil=1;S.offers.push(o);Sim.emit('ui');return 1},
+ /* --- Eigene Bäckerei: Mehl und Brot laufen als eigene Ware durch die Halle in Süd ---
+    S.bk: st Stufe, mehl und brot = Paletten in der Bäckerei, wg = Lieferwagen ist da, tr = Fahrten zwischen Halle und Bäckerei */
+ bcan(){return Sim.with(0,()=>S.stage>=BSTAGE)},
+ buyBak(){const B=S.bk,L=BAK[B?B.st:0];if(!L)return'Mehr geht hier nicht';if(!Sim.bcan())return'Dafür brauchst du erst das Logistikzentrum in Süd';if(S.cash<L.cost)return'Nicht genug Geld';Sim.pay(L.cost,'bau');
+  if(B)B.st++;else S.bk={st:1,mehl:0,brot:0,wg:1,auto:1,tr:[],nx:0,why:'',eng:'',sum:0};Sim.emit('bak',1)},
+ bcon(k,n,tin,hold,pay){return{id:Sim.id(),client:'',bk:k,k,route:'stadt',n,tin,tout:tin+hold,due:tin+hold+6*H,pay,adv:0,exp:0,st:'booked',i:0,o:0,dock:-1,prio:0,sea:0,own:0}},
+ btrip(k,n,d){S.bk.tr.push({id:Sim.id(),k,n,t0:S.t,d})},
+ bway(){return Sim.with(0,()=>S.cons.reduce((a,c)=>a+(c.bk==='mehl'?c.n:0),0)+S.veh.reduce((a,v)=>a+(v.nb==='mehl'&&!S.cons.some(c=>c.id===v.con)?v.n:0),0))+S.bk.tr.reduce((a,t)=>a+(t.k==='mehl'||t.k==='eil'?t.n:0),0)},
+ /* Eigene Ware nimmt nur Plätze, die keinem Kunden versprochen sind */
+ bput(c){return Sim.with(0,()=>{if(!Sim.check(c).fits)return 0;S.cons.push(c);return 1})},
+ eilN(){return BAK[S.bk.st-1].b},
+ eilMehl(){const B=S.bk,n=Sim.eilN();if(B.tr.some(t=>t.k==='eil'))return'Das Mehl ist schon unterwegs';if(S.cash<n*EILMEHL)return'Nicht genug Geld';Sim.pay(n*EILMEHL,'mehl');Sim.btrip('eil',n,60);Sim.emit('bak')},
+ bakStep(dt){const B=S.bk;if(!B||!(dt>0))return;const L=BAK[B.st-1];
+  for(const t of B.tr.filter(t=>S.t>=t.t0+t.d)){B.tr=B.tr.filter(q=>q!==t);if(t.k==='mehl'||t.k==='eil'){B.mehl+=t.n;Sim.btrip('weg',t.n,45)}else if(t.k==='heim')B.wg=1;Sim.emit('bak')}
+  const m=Math.min(dt*L.n/DAY,B.mehl,Math.max(0,L.n-B.brot));B.mehl-=m;B.brot+=m;if(B.mehl<1e-6)B.mehl=0;
+  const why=m>0?'':B.mehl<=0?'mehl':'voll';if(why!==B.why){B.why=why;if(why)B.ab=S.t;Sim.emit('bak')}
+  /* Hinweis nur bei Stillstand, der nicht gleich vorbei ist, nicht vor dem ersten Mehl */
+  if(why&&B.sum&&!B.wn&&S.t-B.ab>90){B.wn=1;Sim.emit('bstill',why)}if(!why)B.wn=0;
+  if(S.t<B.nx)return;B.nx=S.t+20;
+  if(B.wg&&B.brot>=L.b-.01){const c=Sim.bcon('brot',L.b,S.t+80,8*H,L.b*BROT);if(Sim.bput(c)){B.brot=Math.max(0,B.brot-L.b);B.wg=0;B.sum+=L.b;Sim.btrip('her',L.b,46);B.eng=''}else B.eng='brot'}
+  else if(B.eng==='brot')B.eng='';
+  if(B.auto&&B.mehl+Sim.bway()<=L.n*1.5){if(S.cash<L.b*MEHL){B.eng=B.eng||'geld';return}const c=Sim.bcon('mehl',L.b,S.t+(B.sum?6:2)*H,(B.sum?8:2)*H,0);if(Sim.bput(c)){Sim.pay(L.b*MEHL,'mehl');if(B.eng!=='brot')B.eng=''}else B.eng=B.eng||'mehl'}
+  else if(B.eng!=='brot')B.eng=''},
+ bdone(c,late,v){if(c.bk!=='brot')return;const p=Math.round(c.pay*(late>0?.6:1));Sim.earn(p,'brot');Sim.emit('money',p,v);if(late>0)Sim.emit('toast','Das Brot ging zu spät raus und bringt weniger.','bad')},
  /* Kunden, die am aktiven Standort anrufen können */
  calls(c){return(c.o||0)===Sim.k&&!c.eil&&(!c.pj||!!S.pd[c.pj])},
  id(){return S.uid++},
@@ -353,8 +382,8 @@ const Sim={
   if(f.late>=2){S.frames=S.frames.filter(q=>q!==f);S.cons=S.cons.filter(q=>q.fr!==f.id||q.st!=='booked');Sim.rep(-.2);Sim.emit('toast',n+' kündigt den Großvertrag: zu oft unpünktlich.','bad')}
   else if(f.ok+f.late>=f.count){S.frames=S.frames.filter(q=>q!==f);const b=f.late?Math.round(f.bonus/2):f.bonus;Sim.earn(b,'auftrag');if(!f.late)S.st.fperf++;Sim.rep(.12);Sim.emit('toast',`Großvertrag mit ${n} erfüllt: ${b.toLocaleString('de-DE')} € Prämie.`,'good')}},
  /* --- Eigener Fuhrpark --- */
- wantOwn(c){return S.autoOwn&&c.via===undefined&&Sim.vk(c,'out')==='lkw'&&!c.shady&&S.fleet.some(f=>TRUCKS[f.kind].cap>=c.n)?1:0},
- setOwn(id){const c=S.cons.find(q=>q.id===id);if(!c||c.st==='out')return;if(!c.own&&!S.fleet.some(f=>TRUCKS[f.kind].cap>=c.n))return S.fleet.length?'Dafür ist keiner deiner Lkw groß genug':'Du hast noch keinen eigenen Lkw';const v=c.own?0:1;S.cons.forEach(q=>{if(q===c||(c.fr&&q.fr===c.fr&&q.st!=='out'))q.own=v})},
+ wantOwn(c){return S.autoOwn&&!c.bk&&c.via===undefined&&Sim.vk(c,'out')==='lkw'&&!c.shady&&S.fleet.some(f=>TRUCKS[f.kind].cap>=c.n)?1:0},
+ setOwn(id){const c=S.cons.find(q=>q.id===id);if(!c||c.bk||c.st==='out')return;if(!c.own&&!S.fleet.some(f=>TRUCKS[f.kind].cap>=c.n))return S.fleet.length?'Dafür ist keiner deiner Lkw groß genug':'Du hast noch keinen eigenen Lkw';const v=c.own?0:1;S.cons.forEach(q=>{if(q===c||(c.fr&&q.fr===c.fr&&q.st!=='out'))q.own=v})},
  freeTruck(n){return S.fleet.filter(f=>f.st==='frei'&&f.cond>10&&TRUCKS[f.kind].cap>=n).sort((a,b)=>TRUCKS[a.kind].cap-TRUCKS[b.kind].cap||b.cond-a.cond)[0]},
  buyTruck(k){if(S.fleet.length>=FLEETMAX)return'Der Hof ist voll';const T=TRUCKS[k];if(S.cash<T.cost)return'Nicht genug Geld';Sim.pay(T.cost,'bau');const used=S.fleet.map(f=>f.name),slot=[0,1,2,3].find(i=>!S.fleet.some(f=>f.slot===i));
   S.fleet.push({id:Sim.id(),kind:k,slot,name:pick(DRIVERS.filter(d=>!used.includes(d))),tr:pick(Object.keys(TRAITS)),cond:100,st:'frei',tours:0});S.cons.forEach(c=>{if(c.st!=='out'&&!c.own)c.own=Sim.wantOwn(c)});Sim.goals();Sim.emit('ui')},
@@ -387,31 +416,32 @@ const Sim={
  accept(id){const o=S.offers.find(q=>q.id===id);if(!o)return;const c=Sim.check(o);if(c.need)return'Dafür brauchst du die Videoüberwachung';if(c.cap<o.n)return'So viele Plätze hast du nicht';
   S.offers=S.offers.filter(q=>q!==o);o.st='booked';o.adv=o.shady?0:Math.round(o.pay*.25);if(o.adv)Sim.earn(o.adv,'auftrag');o.own=Sim.wantOwn(o);S.cons.push(o);S.st.acc++;Sim.goals();Sim.emit('accept',o)},
  decline(id){const o=S.offers.find(q=>q.id===id);S.offers=S.offers.filter(q=>q!==o);if(o&&o.shady){S.cut=S.t+3*DAY;Sim.emit('toast','Die Herren vom Kanal sind beleidigt: 3 Tage lang gehen 10 % deiner Einnahmen an sie.','bad')}},
- shift(id,d){const c=S.cons.find(q=>q.id===id);if(!c||c.shady||c.st!=='booked')return;const t=c.tin+d;c.sh=c.sh||0;if(Math.abs(c.sh+d)>240||t<S.t+45)return'Weiter lässt sich der Termin nicht schieben';c.sh+=d;c.tin=t},
+ shift(id,d){const c=S.cons.find(q=>q.id===id);if(!c||c.shady||c.bk||c.st!=='booked')return;const t=c.tin+d;c.sh=c.sh||0;if(Math.abs(c.sh+d)>240||t<S.t+45)return'Weiter lässt sich der Termin nicht schieben';c.sh+=d;c.tin=t},
  /* --- Zweiter Standort und Verlagern --- */
  buySite(){const T=SITES[1];if(S.sites.length>1)return;if(Sim.with(0,()=>S.stage)<2)return'Dafür brauchst du erst die große Halle';if(S.rep<T.rep)return'Dafür brauchst du mehr Sterne';if(S.cash<T.cost)return'Nicht genug Geld';Sim.pay(T.cost,'bau');
   S.sites.push({stage:1,docks:2,racks:[],forks:[],routes:{stadt:1,autobahn:1,flug:1},cons:[],offers:[],veh:[],frames:[],fo:null,nextF:S.t+2*DAY,nextOffer:S.t+200});
   Sim.with(1,()=>{Sim.map();for(const x of[7,9,11,13])Sim.addRack('regal',x,10,0);for(const x of[7,9])Sim.addRack('kuehl',x,13,0);for(let i=0;i<3;i++)Sim.addFork();for(let i=0;i<3;i++)Sim.offer()});Sim.goals();Sim.emit('ui')},
- canMove(c){return S.sites.length>1&&c.st==='stored'&&!c.fr&&!c.shady&&!c.go&&(c.via!==undefined||Sim.vk(c,'out')==='lkw')},
+ canMove(c){return S.sites.length>1&&c.st==='stored'&&!c.fr&&!c.bk&&!c.shady&&!c.go&&(c.via!==undefined||Sim.vk(c,'out')==='lkw')},
  move(id){const c=S.cons.find(q=>q.id===id);if(!c||!Sim.canMove(c))return;const to=1-Sim.k;if(c.via===undefined){const fr=Sim.with(to,()=>Sim.cap(CARGO[c.k].rack)-Sim.peak(CARGO[c.k].rack,S.t,c.due));if(fr<c.n)return'Am anderen Standort ist dafür kein Platz';if(c.tout-S.t<5*H)return'Dafür ist es zu spät, die Ware wird bald abgeholt';c.via=to}c.go=1},
  hire(n){return 150+25*n},
  moveStep(c){if(!c.go&&!S.autoMove)return;c.mt=c.mt||S.t;const f=Sim.freeTruck(c.n);if(f){f.st='tour';f.back=0;f.to='die Verlagerung'}else if(S.t-c.mt<90)return;else Sim.pay(Sim.hire(c.n),'sped');c.mt=0;c.go=0;Sim.spawn(c,'out',f?f.id:0,1)},
  moved(v,c){const to=c.via;delete c.via;c.st='transit';c.arr=S.t+57.5;c.i=c.o=c.rs=c.full=0;c.dock=-1;c.trk=v.own;c.own=0;S.cons=S.cons.filter(q=>q!==c);Sim.with(to,()=>S.cons.push(c))},
  release(v){const f=S.fleet.find(q=>q.id===v.own);if(f){f.bon=0;f.fuel=45;f.back=S.t+(Sim.k?57.5:90);f.east=Sim.k?1:0;f.cond=Math.max(0,f.cond-2)}},
  /* --- Fahrzeuge --- */
- spawn(c,dir,own,mv){const v={own:own||0,mv:mv||0,id:Sim.id(),con:c.id,dir,kind:c.shady?'van':mv?'lkw':Sim.vk(c,dir),st:'queue',p:0,dock:null,left:dir==='in'?c.n:0,got:0,t0:S.t};S.veh.push(v);c.st=dir==='in'?'in':'out';Sim.emit('veh')},
+ spawn(c,dir,own,mv){const v={own:own||0,mv:mv||0,id:Sim.id(),con:c.id,dir,kind:c.shady?'van':mv?'lkw':Sim.vk(c,dir),st:'queue',p:0,dock:null,left:dir==='in'?c.n:0,got:0,t0:S.t};if(c.bk&&(c.bk==='brot')===(dir==='in')){v.nb=c.bk;v.n=c.n}S.veh.push(v);c.st=dir==='in'?'in':'out';Sim.emit('veh')},
  dockTiles(v){if(v.kind==='zug')return[[GW-1,14],[GW-1,11]];if(v.kind==='schiff'||v.kind==='flug')return[[8,1],[10,1]];return[[16-3*v.dock,GD-1]]},
  done(v,c){v.st='leave';v.p=0;
   if(v.mv&&v.dir==='out')Sim.moved(v,c);
   else if(v.dir==='in'){c.st='stored';if(v.mv)Sim.release(v);else{S.st.stored++;S.st.pal+=c.n;Sim.rankUp()}}
   else{const late=S.t-c.due;c.st='done';
    if(c.shady){Sim.earn(c.pay,'krumm');S.heat+=9;Sim.emit('money',c.pay,v)}
+   else if(c.bk)Sim.bdone(c,late,v);
    else{let p=c.pay-c.adv;if(late>0){p-=c.pay*.4*(S.tech.police?.5:1);Sim.rep(-.12);S.st.late++;Sim.emit('toast',Sim.cn(c)+': verspätet, Abzug in Rechnung gestellt.','bad')}else{Sim.rep(.075);S.st.done++;S.xp[c.client]=(S.xp[c.client]||0)+1;Sim.pcount(c)}
     p=Math.round(p);Sim.earn(p,'auftrag');Sim.emit('money',p,v)}
    if(v.kind==='flug')S.st.luft+=c.n;if(c.kom&&late<=0)S.st.kombi++;
    S.cons=S.cons.filter(q=>q!==c);if(v.own)Sim.depart(v,c);if(c.fr)Sim.frameStep(c,late<=0)}
   Sim.goals();Sim.emit('ui')},
- cn(c){return c.shady?'Die Herren vom Kanal':CLIENTS.find(q=>q.id===c.client).n},
+ cn(c){return c.shady?'Die Herren vom Kanal':c.bk?'Bäckerei':CLIENTS.find(q=>q.id===c.client).n},
  rep(d){if(d>0)d*=S.rep<2?1:S.rep<3.5?.7:.45;S.rep=clamp(S.rep+d,0,5)},
  raid(v,c){S.raids++;const f=S.mode==='relax'?.3:.55;const fine=Math.max(500,Math.round(S.cash*f));Sim.pay(fine,'strafe');Sim.rep(-1);S.heat=4;S.noshady=S.t+8*DAY;S.cons=S.cons.filter(q=>q!==c);v.st='leave';v.p=0;v.police=1;
   if(S.mode!=='relax'&&S.raids>=2){S.over='razzia'}Sim.emit('raid',fine)},
@@ -427,10 +457,10 @@ const Sim={
     else if(c)c.wait=1}
    else if(v.st==='arrive'){v.p+=dt/(v.kind==='lkw'||v.kind==='van'?(v.own&&!v.mv&&Sim.k||v.own&&v.mv&&v.dir==='out'&&Sim.k?80:v.mv&&v.dir==='in'?48:34):60);if(v.p>=1){v.p=1;v.st='dock';v.t0=S.t;Sim.emit('dock',v);
      if(v.kind==='van'&&v.dir==='out'&&Math.random()*100<Sim.risk())Sim.raid(v,c)}}
-   else if(v.st==='leave'){if(v.kind==='schiff'&&!v.p&&S.pd.hafen&&Sim.sails(v))continue;v.p+=dt/(v.kind==='lkw'||v.kind==='van'?(v.p<.45?30:v.mv?80:42):60);if(v.p>=1)v.dead=1}
+   else if(v.st==='leave'){if(v.kind==='schiff'&&!v.p&&S.pd.hafen&&Sim.sails(v))continue;v.p+=dt/(v.kind==='lkw'||v.kind==='van'?(v.p<.45?30:v.mv?80:42):60);if(v.p>=1){v.dead=1;if(v.nb&&S.bk)Sim.btrip(v.nb==='brot'?'heim':'mehl',v.n,v.nb==='brot'?40:60)}}
    else if(v.st==='dock'&&c){
     if(v.dir==='in'){if(c.i>=c.n&&!S.forks.some(f=>f.job&&f.job.v===v.id))Sim.done(v,c);
-     else if(S.t-v.t0>18*H){/* kein Platz: Auftrag platzt */S.racks.forEach(r=>r.s=r.s.map(q=>q&&q.c===c.id?null:q));S.forks.forEach(f=>{if(f.job&&f.job.con===c.id){f.job=null;f.load=[];f.path=[];f.st='idle'}});S.cons=S.cons.filter(q=>q!==c);S.cash-=c.adv||0;if(v.mv)Sim.release(v);if(c.fr)Sim.frameStep(c,0);Sim.rep(-.35);S.st.fail++;v.st='leave';v.p=0;Sim.emit('racks');Sim.emit('toast',Sim.cn(c)+' ist wieder abgefahren: kein Lagerplatz frei. Anzahlung zurück.','bad')}}
+     else if(S.t-v.t0>18*H){/* kein Platz: Auftrag platzt */S.racks.forEach(r=>r.s=r.s.map(q=>q&&q.c===c.id?null:q));S.forks.forEach(f=>{if(f.job&&f.job.con===c.id){f.job=null;f.load=[];f.path=[];f.st='idle'}});S.cons=S.cons.filter(q=>q!==c);S.cash-=c.adv||0;if(v.mv)Sim.release(v);if(c.fr)Sim.frameStep(c,0);v.st='leave';v.p=0;Sim.emit('racks');if(c.bk){if(c.bk==='mehl')Sim.pay(-c.n*MEHL,'mehl');Sim.emit('toast',c.bk==='mehl'?'Kein Platz für das Mehl. Der Lkw ist wieder abgefahren, du bekommst dein Geld zurück.':'Kein Platz für das Brot. Die Ladung ist verloren.','bad');continue}Sim.rep(-.35);S.st.fail++;Sim.emit('toast',Sim.cn(c)+' ist wieder abgefahren: kein Lagerplatz frei. Anzahlung zurück.','bad')}}
     else if(c.o>=c.n)Sim.done(v,c)}}
   if(S.veh.some(v=>v.dead)){S.veh=S.veh.filter(v=>!v.dead);Sim.emit('veh')}},
  /* --- Stapler: planen freie Wege, fahren aneinander vorbei, stauen sich nie --- */
@@ -460,7 +490,7 @@ const Sim={
     else{const v=S.veh.find(q=>q.id===j.v);f.a=v&&v.kind==='zug'?Math.PI/2:v&&v.kind==='schiff'||v.kind==='flug'?Math.PI:0;f.lift=0}continue}
    if(f.nx>S.t&&f.nx<S.t+9)continue;Sim.assign(f);if(!f.job)f.nx=S.t+1.5;
    if(!f.job&&!f.path.length){const i=S.forks.indexOf(f),px=GW-1,pz=GD-2-(i%Math.min(8,Sim.hall().d-2));if(Math.abs(f.x-px)+Math.abs(f.z-pz)>.1&&(f.idle=(f.idle||0)+dt)>25){f.path=Sim.route(f,pz*GW+px);f.idle=0}}}},
- upkeep(){const w=S.tech.auto?.5:1,u={miete:0,lohn:S.fleet.length*110,technik:0,zins:Math.round(S.loan*.01)};
+ upkeep(){const w=S.tech.auto?.5:1,u={miete:0,lohn:S.fleet.length*110,technik:0,baeck:S.bk?BAK[S.bk.st-1].up:0,zins:Math.round(S.loan*.01)};
   Sim.each(k=>{u.miete+=STAGES[S.stage].rent*(k?2.5:1);u.lohn+=S.forks.length*85*w;u.technik+=Math.round(S.racks.reduce((a,r)=>a+KINDS[r.kind].up*(r.kind==='kuehl'?(S.tech.iso?.5:1)*(S.ev==='strom'?2:1):1),0)+(S.routes.bahn?180:0)+(S.routes.hafen?320:0)+(S.routes.flug?450:0))});return u},
  midnight(){if(S.tech.werk)S.fleet.forEach(f=>{if(f.st==='frei'&&f.cond<85){Sim.pay(Math.round(Sim.fixCost(f)/2),'fuhr');f.cond=100}});if(Math.round(S.t/DAY)%SDAYS===0)Sim.emit('season');const u=Sim.upkeep();for(const k in u)if(u[k])Sim.pay(u[k],k);
   const op=Object.entries(S.today).filter(([k])=>k!=='bau'&&k!=='krumm').reduce((a,[,v])=>a+v,0);if(op>0)Sim.pay(Math.round(op*.15),'steuer');
@@ -468,7 +498,7 @@ const Sim={
   S.heat=Math.max(4,S.heat-1.5);
   if(S.cash<0){if(!S.rescued||S.mode==='relax'){S.rescued++;const a=Math.round(2500-S.cash);S.loan+=a;S.cash+=a;Sim.emit('rescue',a)}else S.over='pleite'}
   S.ev=S.t>2*DAY&&Math.random()<.3?pick(EVENTS).id:null;
-  if(S.ev==='stau')Sim.each(()=>S.cons.forEach(c=>{if(c.st==='booked'&&ROUTES[c.route].veh==='lkw')c.tin+=ri(1,4)*30}));
+  if(S.ev==='stau')Sim.each(()=>S.cons.forEach(c=>{if(c.st==='booked'&&c.bk!=='brot'&&ROUTES[c.route].veh==='lkw')c.tin+=ri(1,4)*30}));
   Sim.goals();Sim.emit('midnight',net)},
  creditMax(){return[5000,15000,40000,90000][Sim.with(0,()=>S.stage)]*S.sites.length},
  stCost(i){return STAGES[i].cost*(Sim.k?3:1)},
@@ -485,7 +515,7 @@ const Sim={
  nextGoal(){return GOALS.find(g=>!S.paid.includes(g.n))},
  step(sec,speed){/* sec: Echtzeit, 10 s = 1 Spielstunde */
   if(S.over)return;let n=Math.max(1,Math.ceil(sec*speed/.05));const s=sec*speed/n,dt=s*6;
-  while(n--){const d0=Math.floor(S.t/DAY);S.t+=dt;if(Math.floor(S.t/DAY)>d0)Sim.midnight();Sim.fleetStep(dt);Sim.each(k=>Sim.siteStep(k,s,dt,d0));if(S.over)break}},
+  while(n--){const d0=Math.floor(S.t/DAY);S.t+=dt;if(Math.floor(S.t/DAY)>d0)Sim.midnight();Sim.fleetStep(dt);Sim.bakStep(dt);Sim.each(k=>Sim.siteStep(k,s,dt,d0));if(S.over)break}},
  siteStep(k,s,dt,d0){
    if(S.t>=S.nextOffer){Sim.offer();const base=S.tech.dispo?95:140;S.nextOffer=S.t+rnd(.6,1.4)*base/(1+S.stage*.25)}
    const hr=(S.t%DAY)/H;if(!k&&hr>=12&&S.shd!==d0&&S.t>S.noshady){S.shd=d0;if(Math.random()<(S.cash<2500?.6:.22)&&Sim.cap('regal'))Sim.shady()}
@@ -547,8 +577,10 @@ function pallet(g,k,col,seed=0){
  else if(k==='frisch'){g.box(0,.11,0,.7,.27,.7,'#eef6fa');g.box(0,.38,0,.7,.24,.7,'#cfe8f4');g.box(0,.2,.353,.3,.24,.01,col,{h:0,e:0});g.box(.353,.2,0,.01,.24,.3,col,{h:0,e:0})}
  else if(k==='chemie'){for(const[a,b]of[[-.18,-.18],[.18,-.18],[-.18,.18],[.18,.18]])g.cyl(a,.37,b,.165,.5,'y','#e9bf25',{n:8,cap:col})}
  else if(k==='elektro'){g.box(0,.11,0,.68,.3,.68,'#4a4f8e');g.box(-.16,.41,0,.34,.2,.66,'#8276d6');g.box(.18,.41,0,.32,.14,.66,'#4a4f8e');g.box(0,.18,.345,.3,.14,.01,'#eef',{h:0,e:0})}
+ else if(k==='mehl'){for(let i=0;i<4;i++)g.box(i%2?-.18:.18,.11+(i>>1)*.24,0,.34,.22,.68,'#efe6d2');g.box(0,.2,.35,.3,.16,.01,BCOL,{h:0,e:0})}
+ else if(k==='brot'){for(let i=0;i<3;i++){g.box(0,.11+i*.2,0,.68,.16,.68,'#8f5a2e');g.box(-.16,.24+i*.2,0,.26,.09,.56,'#d98f3e',{h:0});g.box(.16,.24+i*.2,0,.26,.09,.56,'#d98f3e',{h:0})}}
  else{g.box(0,.11,0,.66,.5,.66,'#2f323d');g.box(0,.32,.335,.67,.05,.01,'#565b6b',{h:0,e:0})}}
-const colOf=id=>{const c=S.cons.find(q=>q.id===id);return c&&!c.shady?CLIENTS.find(q=>q.id===c.client).col:'#888'};
+const colOf=id=>{const c=S.cons.find(q=>q.id===id);return c&&c.bk?c.bk==='brot'?BCOL:'#8a6a3f':c&&!c.shady?CLIENTS.find(q=>q.id===c.client).col:'#888'};
 function rackGeo(r,mat){const g=new Geo(),K=r.kind,cap=S?Sim.capOf(r):KINDS[K].cap,lv=cap/2,ang=r.r?-Math.PI/2:0,ox=r.r?r.x+.5:r.x+1,oz=r.r?r.z+1:r.z+.5;const O=(x,y,z)=>{const c=Math.cos(ang),s=Math.sin(ang);g.at(ox+x*c+z*s,y,oz-x*s+z*c,ang)};const B=()=>g.at(ox,0,oz,ang);B();
  if(K==='block'){g.flat(0,0,1.92,.94,'#e9b52c',.015);g.flat(0,0,1.78,.8,'#c9c1b0',.02)}
  else{const H0=lv*.85+.1,pc=K==='kuehl'?'#e8f3f8':K==='gefahr'?'#e8b81f':C.post,bc=K==='kuehl'?'#5bb7df':K==='gefahr'?'#2b2f3b':C.beam;
@@ -595,7 +627,7 @@ function buildEnv(){
  kill(stat);stat=new THREE.Group();scene.add(stat);const g=new Geo(),{sn,gr,gr2}=tone(),own=S.sites.length>1;
  g.box(40,-1.5,100,420,1.48,202,gr,{h:0,e:0});g.box(40,-1.5,-92,420,1.48,160,gr,{h:0,e:0});g.box(136.5,-1.5,-6.5,226,1.48,12,gr,{h:0,e:0});
  g.flat(-73,-6,193,12.4,'#3f86a3',-.55);for(let i=0;i<22;i++)g.flat(-80+i*4.7+(i%3),-2.5-(i*37%80)/10,1.8,.07,'#8fc3d2',-.54);
- for(let i=0;i<60;i++)g.flat(-44+(i*53%160),34+(i*31%26),2+(i%3),1.3,gr2,.005);
+ for(let i=0;i<60;i++)g.flat(-44+(i*53%160),74+(i*31%26),2+(i%3),1.3,gr2,.005);
  g.box(-73,-1.4,-.9,193,1.42,.5,'#a9a293',{h:0});g.box(-73,-1.4,-12.1,193,1.42,.5,'#a9a293',{h:0});g.box(23.3,-1.4,-6.5,.6,1.42,11.7,'#a9a293',{h:0});
  g.flat(40,28.5,420,5.2,C.asph,.008);g.flat(40,31.6,420,1,'#bdb6a8',.012);g.flat(-89.5,25.4,160,1,'#bdb6a8',.012);g.flat(30,25.4,13,1,'#bdb6a8',.012);g.flat(144,25.4,160,1,'#bdb6a8',.012);
  for(let i=0;i<72;i++)g.flat(-66+i*3,28.5,1.5,.12,C.lane,.016);
@@ -609,16 +641,63 @@ function buildEnv(){
  if(!own){g.flat(OX+9,9,20,14,sn?'#d9dee2':'#a7b36a',.006);for(let i=0;i<11;i++)for(const z of[2,16])g.box(OX-1+i*2,0,z,.1,.7,.1,C.wood,{t:.02});for(const z of[2,16])g.box(OX+9,.5,z,20,.06,.05,C.wood,{t:.02});for(const x of[-1.4,1.4])g.box(OX+9+x,0,16.6,.12,1.6,.12,C.wood);g.box(OX+9,.9,16.7,4.4,1.5,.12,C.white)}
  /* Nachbarschaft */
  house(g,-14,14,6,5,3.6,'#e8d6b0','#a8482f');house(g,-14.5,6.5,5,4.5,2.6,'#d9b99a','#8f3c2b');house(g,-23,11,7,5,4,'#cdd3c4','#7a4032');house(g,-22,3,5,5,2.7,'#e3c98f','#a8482f');
- for(let i=0;i<14;i++)house(g,-26+i*9+(i%2),37+(i%3),5.5+(i%2),4.6,2.7+(i%3)*.65,['#e8d6b0','#d9a98a','#cfd6cb','#e6c987'][i%4],['#a8482f','#8f3c2b','#7a4032'][i%3],Math.PI);
+ quarter(g,sn);
  for(let i=0;i<5;i++)if(!(Sim.pstep('klinik')&&(i===2||i===3)))house(g,-24+i*9.5,-19-(i%2)*3,6.5,4.6,2.7+(i%3)*.65,['#cfd6cb','#e6c987','#d9a98a'][i%3],['#8f3c2b','#a8482f'][i%2]);
  g.at(28.6,0,22.6);g.box(0,.3,0,2.4,1.4,1.5,'#c4342d');g.box(0,.95,.76,1.8,.6,.04,'#ffe2a0',{h:0});g.box(0,1.75,.35,2.6,.1,2.2,sn?'#f3f6f8':C.trim);g.cyl(1.9,.75,1.5,.4,.06,'y',C.white);g.cyl(1.9,.37,1.5,.05,.7,'y',C.dark);g.at();
  [[-12,19.4],[-14,23.5],[-17,21],[-19,23],[-5,3],[-6,0],[-18,-.2],[25.6,21],[33,21.5],...(Sim.pstep('volks')?[]:[[34.2,17.5],[25,1.5],[24.6,8],[26,14.5],[30,11],[33,6],[29,3.5],[31.5,15.5]]),[-27,7],[-29,17],[OX+26,15],[OX+27,20],[OX+32,18.5],[OX+36,22],[OX+44,17],[OX+25.5,6]].forEach(([x,z],i)=>tree(g,x,z,1+(i%3)*.18,i%4===1));
- for(let i=0;i<13;i++)tree(g,-30+i*3.7,-14+(i%3)*.8,1+(i%4)*.12,i%3===0);for(let i=0;i<27;i++)tree(g,-30+i*5.1,33.6,.85,0);
+ for(let i=0;i<13;i++)tree(g,-30+i*3.7,-14+(i%3)*.8,1+(i%4)*.12,i%3===0);
  for(const x of LAMPS){g.box(x,0,31.9,.1,3.4,.1,C.dark,{t:.02});g.box(x,3.36,31.4,.16,.1,1,C.dark,{t:.02})}
  const PS=projGeo(g,sn);stat.add(g.mesh());PS.forEach(m=>stat.add(m));
  const im=txt('BRATWURST',2,.36,'#c4342d','#fff3d8',.8);im.position.set(28.6,2.07,23.75);stat.add(im);
  if(!own){const sb=txt('BAUGRUND FREI',4.1,1.2,'#1b2030','#f5bd2b',.5);sb.position.set(OX+9,1.65,16.78);stat.add(sb)}
  for(const x of LAMPS)stat.add(glow(x,30.6,3.4));stat.add(glow(28.6,23.8,2.6));for(let i=0;i<14;i++)stat.add(glow(29+i*5,-15.4,1.5),glow(29+i*5,-22.6,1.5))}
+/* Gewerbegebiet südlich der Straße: Querstraßen, Bäckerei, Wiesen für später */
+const BX=-1.5,BZ=35.5,BW=[8,12,16],BD=[7,9,10],bdock=i=>BX+1.8+3*i;
+const meadow=(g,X,sn)=>{g.flat(X,45,23,23,sn?'#dfe5e8':'#a9b85f',.006);for(let i=0;i<=10;i++){for(const z of[34,56])g.box(X-11+i*2.2,0,z,.1,.7,.1,C.wood,{t:.02});for(const x of[X-11,X+11])g.box(x,0,34+i*2.2,.1,.7,.1,C.wood,{t:.02})}for(const z of[34,56])g.box(X,.5,z,22,.06,.05,C.wood,{t:.02});for(const x of[X-11,X+11])g.box(x,.5,45,.05,.06,22,C.wood,{t:.02})};
+function quarter(g,sn){
+ g.flat(40,61,420,5.2,C.asph,.008);g.flat(40,57.9,420,1,'#bdb6a8',.006);g.flat(40,64.1,420,1,'#bdb6a8',.006);for(let i=0;i<72;i++)g.flat(-66+i*3,61,1.5,.12,C.lane,.016);
+ for(const x of[-40.5,-8.5,23.5,55.5,87.5]){g.flat(x,44.8,7,27,'#bdb6a8',.007);g.flat(x,44.7,5.2,27.4,C.asph,.013);for(let z=33;z<57;z+=3)g.flat(x,z,.12,1.5,C.lane,.016)}
+ for(const X of[-24.5,39.5,71.5])meadow(g,X,sn);[[-31,39],[-20,50],[-17,38],[34,51],[44,39],[47,52],[36,38],[66,40],[77,48],[69,53]].forEach(([x,z],i)=>tree(g,x,z,1+(i%3)*.15,i%4===1));
+ for(let i=0;i<13;i++)house(g,-44+i*11,70+(i%3),6+(i%2),4.8,2.9+(i%3)*.65,['#e8d6b0','#d9a98a','#cfd6cb','#e6c987'][i%4],['#a8482f','#8f3c2b','#7a4032'][i%3],Math.PI);
+ for(let i=0;i<9;i++)tree(g,-38+i*15,66.5,.95,i%3===0);
+ if(S.bk){g.flat(7.5,45,23,23,sn?'#d3d7da':'#cdbf9f',.006);tree(g,17.5,54.5,1,0);tree(g,-2.6,54.8,.9,1)}else{meadow(g,7.5,sn);for(const[x,z]of[[0,40],[14,41],[11,52]])tree(g,x,z,1.05,0);for(const a of[-2,2])g.box(7.5+a,0,49.9,.14,1.6,.14,C.wood)}}
+function person(g,x,z,col='#f2f0ea',hat='#f2f0ea'){g.box(x,0,z,.26,.42,.2,C.dark,{t:.02});g.box(x,.42,z,.34,.42,.24,col,{t:.02});g.box(x,.84,z,.22,.22,.22,'#d9a47c',{t:.02});g.box(x,1.06,z,.26,.16,.26,hat,{t:.02})}
+function silo(g,x,z,r,h){g.cyl(x,h/2+.5,z,r,h,'y','#c9ccd0',{n:14});g.cyl(x,h+.5+r*.3,z,r,r*.6,'y','#dcdee1',{n:14,t2:.25});for(const a of[-.7,.7])for(const b of[-.7,.7])g.box(x+a*r,0,z+b*r,.12,.6,.12,C.steel,{t:.02})}
+let bakG=null,bakK='',loafG=null,tripG={};
+/* mb und bb: sichtbare Mehlpaletten und volle Brotregale */
+const bakKey=()=>{const B=S.bk;if(!B)return'frei'+season;const L=BAK[B.st-1];return[season,B.st,B.why?0:1,Math.min([1,2,3][B.st-1],Math.ceil(B.mehl/L.b)),Math.min(3,Math.ceil(B.brot/L.n*3))].join()};
+function buildBak(){kill(bakG);bakG=new THREE.Group();scene.add(bakG);loafG=null;const g=new Geo(),add=m=>bakG.add(m),B=S.bk;
+ if(!B){const s=txt('BAUGRUND FREI',5,1.4,'#1b2030','#f5bd2b',.5);s.position.set(7.5,1.8,50);add(s);return}
+ const[,,warm,mb,bb]=bakKey().split(',').map(Number),st=B.st,X=BX,Z=BZ,W=BW[st-1],D=BD[st-1],Y='#c98f2b',Y2='#a87420',WH=2.5,F=Z+D,sn=season===3,trim=sn?'#f3f6f8':C.trim;
+ g.box(X+W/2,-.2,Z+D/2,W+.2,.215,D+.2,'#e9dcc3',{h:0});for(let i=1;i<W;i++)g.l.push(X+i,.018,Z,X+i,.018,F);for(let i=1;i<D;i++)g.l.push(X,.018,Z+i,X+W,.018,Z+i);
+ const wall=(x,z,w,d)=>{g.box(x,0,z,w,.7,d,Y2);g.box(x,.7,z,w,WH-.7,d,Y);g.box(x,WH,z,w+(w>d?0:.1),.14,d+(w>d?.1:0),trim)};wall(X+W/2-.12,Z-.12,W+.24,.24);wall(X-.12,Z+D/2,.24,D);
+ for(let i=0;i*1.5+1<D;i++)g.box(X+.02,1.5,Z+1+i*1.5,.04,.55,.9,C.glass,{h:0});
+ const low=(x,z,w,d)=>{g.box(x,0,z,w,.42,d,Y);g.box(x,.42,z,w+.04,.08,d+.04,trim)};low(X+W+.12,Z+D/2,.24,D);
+ let px=X;for(let i=0;i<2;i++){const x=bdock(i);low((px+x-1.05)/2,F+.12,x-1.05-px,.24);px=x+1.05;for(const a of[-1.05,1.05]){g.box(x+a,0,F+.14,.2,1.25,.36,C.yellow);for(const y of[.3,.8])g.box(x+a,y,F+.145,.21,.25,.37,C.dark,{h:0})}g.box(x,0,F+.2,1.9,.06,.4,C.steel);for(const a of[-1.25,1.25])g.flat(x+a,F+4.3,.09,7.4,C.yellow,.016)}low((px+X+W)/2,F+.12,X+W-px,.24);
+ for(let i=0;i<[1,2,4][st-1];i++){const x=X+W-1.6-i*2.5;g.box(x,0,Z+1.1,2.1,1.9,1.8,'#8e97a6');g.box(x,1.9,Z+.9,1.5,.35,1.2,'#a4acb8',{tx:.2,tz:.2});g.cyl(x,2.9,Z+.7,.18,1.6,'y','#6f7887');for(const y of[.35,1.05])g.box(x,y,Z+2.01,1.5,.5,.03,warm?'#f08a24':'#262b36',{h:0});g.box(x+.85,1.55,Z+2.01,.16,.16,.03,warm?'#4fc36a':'#d6453a',{h:0});if(warm)add(glow(x,Z+2.6,1.7))}
+ for(let i=0;i<[1,2,3][st-1];i++){const z=Z+(st<3?2.2:2)+i*1.7,x=X+1.2;g.cyl(x+.35,.4,z,.5,.8,'y',C.steel,{n:12,cap:'#efe3c8'});g.box(x-.5,0,z,.4,1.7,.6,C.trim);g.box(x,1.45,z,1.2,.4,.6,C.trim)}
+ const bl=[3.6,6,8.5][st-1],lg=new Geo();for(let b=0;b<[1,1,2][st-1];b++){const z=Z+(st<2?3.6:4.1)+b*1.7,x0=X+(st<2?2.9:3.4);g.box(x0+bl/2,.5,z,bl,.16,.75,C.dark);g.box(x0+bl/2,.5,z+.38,bl,.1,.04,C.yellow,{h:0});for(let i=.4;i<bl;i+=1.6)g.box(x0+i,0,z,.14,.5,.5,C.dark,{t:.02});if(warm)for(let i=.2;i<bl-.75;i+=.62)lg.box(x0+i,.66,z,.36,.2,.3,'#c9762c',{tx:.08,tz:.08,t:.02})}
+ if(warm){loafG=lg.mesh();add(loafG)}
+ const nr=[1,4,6][st-1];for(let i=0;i<nr;i++){const x=X+W-1-(i%2)*1.2,z=F-1-Math.floor(i/2)*1.1,full=i<Math.ceil(nr*bb/3);for(const a of[-.4,.4])for(const b of[-.3,.3])g.box(x+a,0,z+b,.07,1.7,.07,C.steel,{h:0});for(let y=.2;y<1.6;y+=.42){g.box(x,y,z,.84,.05,.66,'#b7bdc8',{t:.02});if(full)for(const a of[-.2,.2])g.box(x+a,y+.05,z,.3,.2,.4,'#c9762c',{h:0})}}
+ for(let i=0;i<[1,2,3][st-1];i++){const x=X+1+i*1.5,z=F-1.1;g.box(x,0,z,1.05,.12,.85,C.wood);if(i<mb)for(let j=0;j<4;j++)g.box(x+(j%2?-.24:.24),.12+Math.floor(j/2)*.24,z,.44,.22,.7,'#efe6d2',{t:.02})}
+ person(g,X+3,Z+3);if(st>1){person(g,X+W-4,F-2.6);person(g,X+5.5,Z+2.9)}if(st>2){person(g,X+9,F-1.8);person(g,X+12.8,Z+3.6)}
+ if(st>1)silo(g,X-1.8,Z+1.6,.95,4.2);if(st>2)silo(g,X-1.8,Z+3.9,.95,4.2);
+ const s=txt('BÄCKEREI',3.4,.8,'#fff3d8','#8f3020',.72);s.position.set(X+W*(st<3?.35:.24),1.75,Z+.02);add(s);
+ if(st>1){const x=X+W-1.8,z=F+7.4;g.box(x,0,z,3,1.3,1.8,'#8f3020');g.box(x,1.3,z+.1,3.6,.16,2.6,trim);g.box(x,.7,z+.92,2.2,.5,.03,'#ffe2a0',{h:0});for(let i=0;i<3;i++)person(g,x-.8+i*.8,z+1.9,['#7a4a8c','#3b6fae','#c4342d'][i],'#5a4030');add(glow(x,z+2,2.4))}
+ for(let x=X+2.5;x<X+W;x+=4)for(let z=Z+2;z<F;z+=4)add(glow(x,z,3));add(g.mesh())}
+/* Fährt eine Punktfolge ab, Ecken gerundet. t 0 bis 1 */
+function along(m,P,t){const L=[0];for(let i=1;i<P.length;i++)L.push(L[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));const T=L[L.length-1],at=d=>{d=clamp(d,0,T);let i=1;while(i<P.length-1&&L[i]<d)i++;const q=(d-L[i-1])/(L[i]-L[i-1]||1);return[P[i-1][0]+(P[i][0]-P[i-1][0])*q,P[i-1][1]+(P[i][1]-P[i-1][1])*q]},d=clamp(t,0,1)*T,r=2.2,a=at(d-r),b=at(d+r);m.position.set((a[0]+b[0])/2,0,(a[1]+b[1])/2);m.rotation.y=Math.atan2(b[0]-a[0],b[1]-a[1])}
+/* Rampe der Bäckerei: q 0 = auf der Straße davor, 1 = angedockt, rückwärts hinein wie an der Halle */
+function bakIn(m,i,q,s){const x=bdock(i),X=x+8*s,Zs=s>0?62.25:59.75,z1=BZ+BD[S.bk.st-1]+.45+m.userData.len/2,t=ez(q),a=(1-t)*(1-t),b=2*t*(1-t),c=t*t;m.position.set(a*X+b*x+c*x,0,a*Zs+b*Zs+c*z1);m.rotation.y=Math.atan2(-(2*(1-t)*(x-X)),-(2*t*(z1-Zs)))}
+const CX=23.5;
+function trips(){const seen={},B=S.bk;if(B){const w=(id,col,len)=>{seen[id]=1;let m=tripG[id];if(!m){m=tripG[id]=truckGeo(col,len).mesh();m.userData.len=len;m.add(glow(0,len/2+2,2.1));scene.add(m)}return m};
+  const wl=B.st>1?7.6:5.4;if(B.wg)bakIn(w('w'+wl,BCOL,wl),1,1,1);
+  for(const t of B.tr){const p=clamp((S.t-t.t0)/t.d,0,1);
+   if(t.k==='her'){const m=w('w'+wl,BCOL,wl);p<.3?bakIn(m,1,1-p/.3,1):along(m,[[bdock(1)+8,62.25],[CX+1.25,62.25],[CX+1.25,34]],(p-.3)/.7)}
+   else if(t.k==='heim'){const m=w('w'+wl,BCOL,wl);p<.7?along(m,[[CX-4,29.75],[CX-1.25,29.75],[CX-1.25,59.75],[bdock(1)-8,59.75]],p/.7):bakIn(m,1,(p-.7)/.3,-1)}
+   else if(t.k==='weg'){const m=w('m'+t.id,'#8a6a3f',t.n>8?7.6:5.4);p<.4?bakIn(m,0,1-p/.4,1):along(m,[[bdock(0)+8,62.25],[110,62.25]],Math.pow((p-.4)/.6,1.3))}
+   else{const m=w('m'+t.id,'#8a6a3f',t.n>8?7.6:5.4),P=t.k==='eil'?[[70,59.75],[bdock(0)-8,59.75]]:[[CX-4,29.75],[CX-1.25,29.75],[CX-1.25,59.75],[bdock(0)-8,59.75]];p<.6?along(m,P,p/.6):bakIn(m,0,Math.min(1,(p-.6)/.25),-1)}}}
+ for(const k in tripG)if(!seen[k]){kill(tripG[k]);delete tripG[k]}}
 /* Eine Halle mit Hof, im Koordinatensystem ihres Standorts */
 function buildSite(k){
  kill(siteStat[k]);const stat=siteStat[k]=new THREE.Group();GRP[k].add(stat);const g=new Geo(),h=Sim.hall(),AIR=k===1,{sn}=tone();
@@ -690,9 +769,9 @@ function projGeo(g,sn){const out=[],sign=(t,x,y,z,w,h,f='#1b2030',b='#f5bd2b')=>
   else{for(let i=0;i<28;i++)for(const z of[-24.9,-32.1])g.box(29+i*5,0,z,.16,.2,.16,'#f5bd2b',{h:0});for(const z of[-31.4,-25.6])g.flat(107,z,160,.14,C.lane,.012);for(let i=0;i<5;i++)g.flat(28.5,-30.6+i*1.05,2.6,.55,C.lane,.013);g.flat(44,-24,3.4,4,C.asph,.006)}}
  return out}
 let envNeu=0;
-function buildStatic(){envNeu=0;season=Math.floor(S.t/DAY/8)%4;buildEnv();Sim.each(buildSite)}
+function buildStatic(){envNeu=0;season=Math.floor(S.t/DAY/8)%4;buildEnv();bakK='';Sim.each(buildSite)}
 const PARK=i=>1.4-2.6*i;
-const LAMPS=[-20,-10,0,10,20.5,31,42,53,64,75,86];
+const LAMPS=[-20,-12.5,0,10,19.5,31,42,51.5,64,75,83];
 /* --- Dynamik --- */
 function initGfx(cv){
  ren=new THREE.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'});ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFShadowMap;ren.shadowMap.autoUpdate=false;
@@ -706,7 +785,7 @@ function initGfx(cv){
  hook=new Geo().box(0,0,0,1.6,.3,1,C.dark).box(0,-1.1,0,.8,.7,.8,C.box).mesh();hook.visible=false;hook2=hook.clone();scene.add(hook,hook2);
  resize();addEventListener('resize',resize)}
 function resize(){const w=innerWidth,h=innerHeight;ren.setPixelRatio(Math.min(2,devicePixelRatio||1));ren.setSize(w,h,false);place()}
-function place(){view.h=clamp(view.h,4.2,62);view.x=clamp(view.x,-14,82);view.z=clamp(view.z,-14,36);const a=innerWidth/innerHeight;cam.left=-view.h*a;cam.right=view.h*a;cam.top=view.h*(1-vOff);cam.bottom=-view.h*(1+vOff);cam.position.set(view.x+110,110,view.z+110);cam.lookAt(view.x,0,view.z);cam.updateProjectionMatrix();cam.updateMatrixWorld()}
+function place(){view.h=clamp(view.h,4.2,72);view.x=clamp(view.x,-14,82);view.z=clamp(view.z,-14,62);const a=innerWidth/innerHeight;cam.left=-view.h*a;cam.right=view.h*a;cam.top=view.h*(1-vOff);cam.bottom=-view.h*(1+vOff);cam.position.set(view.x+110,110,view.z+110);cam.lookAt(view.x,0,view.z);cam.updateProjectionMatrix();cam.updateMatrixWorld()}
 const _v=()=>new THREE.Vector3(),rc=()=>new THREE.Raycaster();
 function ground(px,py){const r=rc();r.setFromCamera({x:px/innerWidth*2-1,y:1-py/innerHeight*2},cam);const o=r.ray.origin,d=r.ray.direction,t=-o.y/d.y;return{x:o.x+d.x*t,z:o.z+d.z*t}}
 function hitRack(px,py){const r=rc();r.setFromCamera({x:px/innerWidth*2-1,y:1-py/innerHeight*2},cam);let b=null,bd=1e9;for(const id in rackG){const q=rackG[id].children[0].geometry;q.boundingBox||q.computeBoundingBox();const bx=q.boundingBox.clone().translate(_v().set(OX*rackG[id].userData.k,0,0)),h=r.ray.intersectBox(bx,_v());if(h){const d=h.distanceTo(r.ray.origin);if(d<bd){bd=d;b=+id}}}return b}
@@ -724,11 +803,13 @@ function vehPos(v,m,qi,site){const L=m.userData.len;
  else if(v.kind==='schiff'){const k=v.st==='arrive'?1-Math.pow(1-v.p,2):v.st==='leave'?1-v.p*v.p:v.st==='dock'?1:0;const y=Math.sin(performance.now()/900)*.04;m.visible=v.st!=='queue';
   if(!S.pd.hafen)m.position.set(-62+k*70,y,-3.2);
   else{/* zwei Liegeplätze: in der Kanalmitte fahren, erst neben dem Platz an den Kai */const x1=v.dock==='s2'?-11.5:8,q=v.st==='dock'?1:v.st==='arrive'?v.p:v.st==='leave'?1-v.p:0,a=clamp(q/.75,0,1),b=ez(clamp((q-.75)/.25,0,1));m.position.set(x1-(v.st==='arrive'?Math.pow(1-a,2):Math.pow(1-a,1.6))*75,y,-8.7+b*5.5)}}
- else{const u=m.userData,dx=v.dock===null?0:16.5-3*v.dock,z1=GD+.45+L/2,mid=34-OX*site,inn=v.mv&&v.dir==='in',ow=v.own&&!inn&&S.fleet.find(q=>q.id===v.own);let t=null,s,xs;
-  if(v.st==='queue'||v.st==='arrive'||v.st==='dock'){s=ow?1:inn?(site?1:-1):site?-1:1;xs=inn?mid:site?60:-36}
-  else{s=v.mv?(v.dir==='out'?(site?-1:1):site?-1:-1):site?1:-1;xs=v.mv&&(v.dir==='out'||site)?mid:site?72:-56}
+ else{const u=m.userData,dx=v.dock===null?0:16.5-3*v.dock,z1=GD+.45+L/2,mid=34-OX*site,inn=v.mv&&v.dir==='in',nb=v.nb==='brot',ow=v.own&&!inn&&S.fleet.find(q=>q.id===v.own);let t=null,s,xs;
+  if(v.st==='queue'||v.st==='arrive'||v.st==='dock'){s=nb?-1:ow?1:inn?(site?1:-1):site?-1:1;xs=inn?mid:site?60:-36}
+  else{s=v.mv?(v.dir==='out'?(site?-1:1):site?-1:-1):site?1:-1;xs=v.nb?CX-4:v.mv&&(v.dir==='out'||site)?mid:site?72:-56;if(v.nb)s=1}
   const X=dx+8*s,Z=lane(s);
   if(ow&&(v.st==='queue'||v.st==='arrive'&&v.p<.5)){parkPos(m,PARK(ow.slot),v.st==='queue'?0:v.p*2,X,1,site?OX:0);return}
+  if(nb&&v.st==='queue'){m.position.set(CX+1.25,0,34+qi*(L+1.5));m.rotation.y=Math.PI;return}
+  if(nb&&v.st==='arrive'&&v.p<.5){along(m,[[CX+1.25,34],[CX+1.25,Z],[X,Z]],1-Math.pow(1-v.p*2,1.5));return}
   if(v.st==='queue'){u.qx=(s>0?(inn?mid-qi*(L+1.5):-6-qi*(L+1.5)):26+qi*(L+1.5));m.position.set(u.qx,0,Z);m.rotation.y=s*Math.PI/2}
   else if(v.st==='arrive'&&v.p<.5){const k=1-Math.pow(1-v.p*2,1.5),x0=u.qx===undefined?xs:u.qx;m.position.set(x0+k*(X-x0),0,Z);m.rotation.y=s*Math.PI/2}
   else if(v.st==='arrive')t=ez((v.p-.5)*2);else if(v.st==='dock')t=1;
@@ -743,7 +824,7 @@ function draw(sec){frame++;const real=Math.min(sec,.1);
  const sa=-.5+(clamp(hr,6,20)-13)/7*.75;GLOW.opacity=(1-dl)*.62;ren.setClearColor(tone().gr);LMAT.opacity=.42*clamp(17/view.h,.22,1);
  const E=[20,32,50,80].find(q=>q>=view.h*1.45)||90,sx=Math.round(view.x/2)*2,sz=Math.round(view.z/2)*2;sun.position.set(sx+Math.sin(sa+.9)*34*E/26,42*E/26,sz+Math.cos(sa+.9)*34*E/26);sun.target.position.set(sx,0,sz);if(E!==shE){shE=E;Object.assign(sun.shadow.camera,{left:-E,right:E,top:E,bottom:-E,far:E*5});sun.shadow.camera.updateProjectionMatrix()}
  /* Fahrzeuge */
- const seen={};Sim.each(site=>{let qi=0;S.veh.forEach(v=>{seen[v.id]=1;let m=vehG[v.id];if(!m){const c=S.cons.find(q=>q.id===v.con);const ow=v.own&&S.fleet.find(q=>q.id===v.own),eil=!ow&&!!c&&!!c.eil,col=ow?C.fork:eil?'#2a9d8f':colOf(v.con),len=ow?TRUCKS[ow.kind].len:v.kind==='van'||eil?4:c&&c.n>8?7.6:5.4;m=(v.kind==='zug'?trainGeo(col):v.kind==='schiff'?shipGeo(col):v.kind==='flug'?planeGeo(col):truckGeo(col,len,eil?'klinik':v.kind==='van')).mesh();m.userData.len=len;if(v.kind==='flug'&&c&&c.n>16)m.scale.setScalar(1.22);if(v.kind==='lkw'||v.kind==='van')m.add(glow(0,len/2+2,2.1));vehG[v.id]=m;GRP[site].add(m)}vehPos(v,m,v.st==='queue'&&(v.kind==='lkw'||v.kind==='van')&&!(v.own&&!(v.mv&&v.dir==='in'))?qi++:0,site)})});
+ const seen={};Sim.each(site=>{let qi=0;S.veh.forEach(v=>{seen[v.id]=1;let m=vehG[v.id];if(!m){const c=S.cons.find(q=>q.id===v.con);const ow=v.own&&S.fleet.find(q=>q.id===v.own),eil=!ow&&!!c&&!!c.eil,col=ow?C.fork:eil?'#2a9d8f':colOf(v.con),len=ow?TRUCKS[ow.kind].len:v.kind==='van'||eil?4:c&&c.n>8?7.6:5.4;m=(v.kind==='zug'?trainGeo(col):v.kind==='schiff'?shipGeo(col):v.kind==='flug'?planeGeo(col):truckGeo(col,len,eil?'klinik':v.kind==='van')).mesh();m.userData.len=len;if(v.kind==='flug'&&c&&c.n>16)m.scale.setScalar(1.22);if(v.kind==='lkw'||v.kind==='van')m.add(glow(0,len/2+2,2.1));vehG[v.id]=m;GRP[site].add(m)}vehPos(v,m,v.st==='queue'&&(v.kind==='lkw'||v.kind==='van')&&!v.nb&&!(v.own&&!(v.mv&&v.dir==='in'))?qi++:0,site)})});
  for(const k in vehG)if(!seen[k]){kill(vehG[k]);delete vehG[k]}
  /* Geparkte eigene Lkw */
  const fs={};S.fleet.forEach(f=>{if(f.st==='tour')return;fs[f.id]=1;let m=fleetG[f.id];const L=TRUCKS[f.kind].len;if(!m){m=fleetG[f.id]=truckGeo(C.fork,L).mesh();GRP[0].add(m)}const px=PARK(f.slot);
@@ -754,6 +835,7 @@ function draw(sec){frame++;const real=Math.min(sec,.1);
   const u=m.userData;let da=f.a-u.a;da=Math.atan2(Math.sin(da),Math.cos(da));const k=1-Math.exp(-real*14);u.a+=da*k;m.rotation.y=u.a;const mv=f.path.length?1:0;u.sx+=((mv?Math.cos(f.a)*-.2:0)-u.sx)*k*.6;u.sz+=((mv?Math.sin(f.a)*.2:0)-u.sz)*k*.6;m.position.set(f.x+.5+u.sx,.015,f.z+.5+u.sz);
   const ty=f.w>0?(f.lift||0)*.85+.08:.1;u.y+=(ty-u.y)*(1-Math.exp(-real*9));u.lift.position.y=u.y;u.lift.position.z=f.w>0?.12:0;forkLoad(m,f)})});
  for(const k in forkG)if(!fk[k]){kill(forkG[k]);delete forkG[k]}
+ const bk=bakKey();if(bk!==bakK){bakK=bk;buildBak()}if(loafG)loafG.position.x=S.t*.05%.62;trips();
  carsG.forEach(m=>{const u=m.userData;u.x+=u.d*u.v*real;const blocked=0;if(u.x>120)u.x=-60;if(u.x<-60)u.x=120;m.position.set(u.x,0,u.d>0?30.35:27.2);m.rotation.y=u.d>0?Math.PI/2:-Math.PI/2;m.visible=u.d<0});
  const[sh,hb,s2]=Sim.with(0,()=>[S.veh.find(v=>v.dock==='s'&&v.st==='dock'),S.routes.hafen,S.veh.find(v=>v.dock==='s2'&&v.st==='dock')]);hook.visible=!!hb;if(hook.visible){const t=performance.now()/1000;hook.position.set(9.5,sh?2.9+Math.sin(t*1.5)*.7:4.1,sh?-1+Math.cos(t*.75)*2.4:.8)}
  hook2.visible=!!S.pd.hafen;if(hook2.visible){const t=performance.now()/1000+2;hook2.position.set(-9,s2?2.9+Math.sin(t*1.5)*.7:4.1,s2?-1+Math.cos(t*.75)*2.4:.8)}
@@ -764,9 +846,9 @@ function draw(sec){frame++;const real=Math.min(sec,.1);
 <script>
 /* ===== Bedienung ===== */
 {
-const VERSION='1.6';
+const VERSION='1.7';
 const $=q=>document.querySelector(q),KEY='rampe-sued-1';
-const IC={box:'M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9',build:'M4 21V4M20 21V4M4 9h16M4 16h16M8 9V5h4v4M13 16v-4h4v4',tech:'M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 100 8 4 4 0 000-8',route:'M6 3v18M18 3v18M12 4v3M12 10.500v3M12 17v3',cash:'M4 20V10M10 20V4M16 20v-7M22 20H2',x:'M6 6l12 12M18 6L6 18',dn:'M6 9l6 6 6-6',menu:'M4 7h16M4 12h16M4 17h16',flag:'M5 21V4h13l-3 4 3 4H5',lkw:'M2 6h12v10H2zM14 10h4l3 3v3h-7M6 19a2 2 0 100-4 2 2 0 000 4M17 19a2 2 0 100-4 2 2 0 000 4',zug:'M6 4h12v12H6zM6 10h12M8 20l2-4M16 20l-2-4',schiff:'M3 14h18l-3 6H6zM7 14V9h9v5M11 9V5',flug:'M3 13l7-2V5a2 2 0 014 0v6l7 2v2l-7-1v4l2 2H8l2-2v-4l-7 1z',map:'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14',van:'M2 7h12l5 4v5H2zM6 19a2 2 0 100-4 2 2 0 000 4M16 19a2 2 0 100-4 2 2 0 000 4',fork:'M4 17V9h6l3 8zM17 5v14h4M7 20a2 2 0 100-4 2 2 0 000 4M12 20a2 2 0 100-4 2 2 0 000 4',star:'M12 2l3 7 7 .6-5.300 4.700L18.400 22 12 17.900 5.600 22l1.700-7.700L2 9.600 9 9z',door:'M4 21V7l8-4 8 4v14M8 21v-9h8v9M8 16h8',hall:'M3 21V9l9-6 9 6v12zM8 21v-7h8v7',rot:'M20 11a8 8 0 10-2 6M20 4v7h-7',plus:'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z',ok:'M5 13l5 5L20 6',cold:'M12 2v20M3 7l18 10M21 7L3 17',haz:'M12 3l10 18H2zM12 10v5M12 18v.100',in:'M12 3v12M7 10l5 5 5-5M4 21h16',out:'M12 15V3M7 8l5-5 5 5M4 21h16'};
+const IC={back:'M4 11c0-4 4-6 8-6s8 2 8 6c0 1-.6 2-2 2v6H6v-6c-1.4 0-2-1-2-2zM9 9l1.500 2M13 9l1.500 2',box:'M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9',build:'M4 21V4M20 21V4M4 9h16M4 16h16M8 9V5h4v4M13 16v-4h4v4',tech:'M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 100 8 4 4 0 000-8',route:'M6 3v18M18 3v18M12 4v3M12 10.500v3M12 17v3',cash:'M4 20V10M10 20V4M16 20v-7M22 20H2',x:'M6 6l12 12M18 6L6 18',dn:'M6 9l6 6 6-6',menu:'M4 7h16M4 12h16M4 17h16',flag:'M5 21V4h13l-3 4 3 4H5',lkw:'M2 6h12v10H2zM14 10h4l3 3v3h-7M6 19a2 2 0 100-4 2 2 0 000 4M17 19a2 2 0 100-4 2 2 0 000 4',zug:'M6 4h12v12H6zM6 10h12M8 20l2-4M16 20l-2-4',schiff:'M3 14h18l-3 6H6zM7 14V9h9v5M11 9V5',flug:'M3 13l7-2V5a2 2 0 014 0v6l7 2v2l-7-1v4l2 2H8l2-2v-4l-7 1z',map:'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14',van:'M2 7h12l5 4v5H2zM6 19a2 2 0 100-4 2 2 0 000 4M16 19a2 2 0 100-4 2 2 0 000 4',fork:'M4 17V9h6l3 8zM17 5v14h4M7 20a2 2 0 100-4 2 2 0 000 4M12 20a2 2 0 100-4 2 2 0 000 4',star:'M12 2l3 7 7 .6-5.300 4.700L18.400 22 12 17.900 5.600 22l1.700-7.700L2 9.600 9 9z',door:'M4 21V7l8-4 8 4v14M8 21v-9h8v9M8 16h8',hall:'M3 21V9l9-6 9 6v12zM8 21v-7h8v7',rot:'M20 11a8 8 0 10-2 6M20 4v7h-7',plus:'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z',ok:'M5 13l5 5L20 6',cold:'M12 2v20M3 7l18 10M21 7L3 17',haz:'M12 3l10 18H2zM12 10v5M12 18v.100',in:'M12 3v12M7 10l5 5 5-5M4 21h16',out:'M12 15V3M7 8l5-5 5 5M4 21h16'};
 const ic=(n,c='')=>`<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
 const eu=n=>Math.round(n).toLocaleString('de-DE')+' €';
 const hm=t=>{t=Math.round(t);return String(Math.floor(t%DAY/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
@@ -798,13 +880,15 @@ Sim.on={ui(){dirty=true},racks(){drawRacks();dirty=true},rack(id){drawRack(id)},
  frame(){snd.horn();toast('Neuer Großvertrag'+(S.sites.length>1?' '+am(Sim.k):' im Angebot')+'.');dirty=true},home(f){if(!f.bon)return;snd.cash();float('+'+eu(f.bon),0,2.5,28);dirty=true},season(){const i=Math.floor((S.t+5)/DAY/SDAYS)%4;toast(`${SEAS[i]}: ${CLIENTS.filter(c=>c.s===i&&(!c.pj||S.pd[c.pj])&&c.rep<=S.rep+.5&&(!c.o||S.sites.length>1)).map(c=>c.n).slice(0,3).join(', ')||'Saisonkunden'} zahlen jetzt 35 % mehr.`,'good')},
  money(p,v){snd.cash();const m=vehG[v.id],q=m?m.position:{x:12,z:18};float('+'+eu(p),q.x+OX*Sim.k,2.5,q.z)},
  proj(k,fertig){envNeu=1;dirty=true;if(!fertig)return;snd.goal();const P=PROJ[k];dialog('Geschafft!',`<p><b>${P.n}</b> ist fertig.</p><p>${P.g}</p>`,'Auf der Karte ansehen',()=>{tab=null;A.pmap(k);hud()})},
+ bak(neu){if(neu)envNeu=1;dirty=true},
+ bstill(w){toast(w==='mehl'?'Die Bäckerei steht still: kein Mehl.':'Die Bäckerei steht still: Im Lager ist kein Platz für das Brot.','bad');dirty=true},
  prate(p){snd.goal();toast(PHASE[p.paid-1]+' fertig. Zahl die nächste Rate unter Verkehr, Stadt.','good');dirty=true},
  rank(n){snd.goal();toast('Neuer Rang: '+n,'good');dirty=true},
  goal(g){snd.goal();toast('Ziel geschafft: '+g.n+' (+'+eu(g.r)+')','good');dirty=true},
  rescue(a){dialog('Die Bank springt ein',`<p>Du warst im Minus. Die Bank überweist dir ${eu(a)} und schreibt sie auf deinen Kredit.${S.mode==='relax'?'':' Ein zweites Mal macht sie das nicht.'}</p>`)},
  raid(f){policeT=4;speed=0;hud();if(S.over)return;dialog('Zugriff!',`<p>Der Fahrer war von der Polizei. Ware beschlagnahmt, ${eu(f)} Strafe, ein Stern weg.</p><p>${S.mode==='relax'?'Die Herren vom Kanal melden sich vorerst nicht mehr.':'Beim nächsten Mal machen sie dir den Laden dicht.'}</p>`)},
  midnight(){save(true);dirty=true;if(S.ev){const e=EVENTS.find(q=>q.id===S.ev);toast(e.n+': '+e.d)}}};
-for(const k of['rescue','raid','goal','toast','shady','midnight','money','dock','frame','home','season','proj','prate','rank']){const f=Sim.on[k];Sim.on[k]=(...a)=>{if(play)f(...a)}}
+for(const k of['rescue','raid','goal','toast','shady','midnight','money','dock','frame','home','season','proj','prate','rank','bstill']){const f=Sim.on[k];Sim.on[k]=(...a)=>{if(play)f(...a)}}
 function float(t,x,y,z){const e=document.createElement('div');e.className='fl';e.innerHTML='<span></span>';e.firstChild.textContent=t;const[a,b]=toScr(x,y,z);if(a<-60||b<0||a>innerWidth+60||b>innerHeight)return;e.style.transform=`translate(${a-40}px,${b}px)`;$('#marks').append(e);setTimeout(()=>e.remove(),1900)}
 /* --- Kopf --- */
 let hs='';
@@ -812,7 +896,7 @@ const sum=fn=>{let r=0;Sim.each(()=>r+=fn());return r},all=fn=>{const r=[];Sim.e
  /* führt fn an dem Standort aus, zu dem der Auftrag gehört */
  atC=(id,fn)=>{let r,d=0;Sim.each(()=>{if(!d&&(S.cons.some(c=>c.id===+id)||S.offers.some(o=>o.id===+id))){d=1;r=fn()}});return r},
  atR=(id,fn)=>{let r,d=0;Sim.each(()=>{if(!d&&S.racks.some(c=>c.id===+id)){d=1;r=fn()}});return r};
-function hud(){const u=Sim.upkeep(),fix=u.miete+u.lohn+u.technik+u.zins;
+function hud(){const u=Sim.upkeep(),fix=u.miete+u.lohn+u.technik+u.zins+u.baeck;
  const c=$('#cash');c.children[0].textContent=eu(S.cash);c.children[1].textContent=`Mitternacht −${eu(fix)}`;c.classList.toggle('neg',S.cash<fix);
  const k=$('#clock');k.children[0].textContent=hm(Math.floor(S.t/10)*10);k.children[1].textContent=`Tag ${Math.floor(S.t/DAY)+1}, ${SEAS[Math.floor(S.t/DAY/8)%4]}`;
  /* Hinweis am Reiter: Rate fällig oder Projekt bezahlbar */
@@ -838,11 +922,11 @@ function conCard(c){const fr=c.fr&&S.frames.find(q=>q.id===c.fr);const cl=CLIENT
  const st=c.st==='transit'?`Unterwegs hierher, kommt ${when(c.arr)}`:c.st==='stored'&&c.via!==undefined?`Eingelagert, muss bis ${when(c.tout)} ${zu(c.via)}`:w===0?'':bk?`Kommt ${when(c.tin)}`:c.st==='in'?(w?'Wartet auf eine Rampe':c.full?'Kein Platz im Lager':`Wird entladen, ${inn}/${c.n}`):c.st==='stored'?`Eingelagert, geht ${when(c.tout)}`:(w?'Wartet auf eine Rampe':`Wird beladen, ${c.o}/${c.n}`);
  const pr=c.st==='in'?inn/c.n:c.st==='out'?c.o/c.n:0;
  const a=[];
- if(bk&&!c.shady&&!c.fr)a.push(`<button class="btn f" data-a="sh:${c.id}:-60" aria-label="Eine Stunde früher">−1 h</button><button class="btn f" data-a="sh:${c.id}:60" aria-label="Eine Stunde später">+1 h</button>`);else a.push(`<button class="btn f ${c.prio?'on':''}" data-a="prio:${c.id}">Vorrang</button>`);
+ if(bk&&!c.shady&&!c.fr&&!c.bk)a.push(`<button class="btn f" data-a="sh:${c.id}:-60" aria-label="Eine Stunde früher">−1 h</button><button class="btn f" data-a="sh:${c.id}:60" aria-label="Eine Stunde später">+1 h</button>`);else a.push(`<button class="btn f ${c.prio?'on':''}" data-a="prio:${c.id}">Vorrang</button>`);
  if((Sim.vk(c,'in')==='lkw'||Sim.vk(c,'out')==='lkw')&&!c.shady)a[0]+=`<button class="btn f" data-a="dk:${c.id}">Rampe: ${c.dock<0?'auto':c.dock+1}</button>`;
  if(Sim.canMove(c))a.push(`<button class="btn f" data-a="move:${c.id}">${ic('lkw')}${Sim.k?'Nach Süd':'Zum Flughafen'} verlagern</button>`);
- if(Sim.vk(c,'out')==='lkw'&&c.via===undefined&&!c.shady&&S.fleet.length&&c.st!=='out')a.push(`<button class="btn f ${c.own?'on':''}" data-a="own:${c.id}">${c.own?`Eigener Lkw liefert, +${eu(c.pay*OWNBONUS)}`:'Kunde holt selbst ab'}</button>`);
- return card('c'+c.id,c.shady?'sh':'',cl?cl.col:'#777',Sim.cn(c),fr?`${c.no} von ${fr.count}`:c.kom?'Kombi':c.prio?'Vorrang':'',eu(c.pay-c.adv),`${wo()}<strong>${c.n} × ${g.n}</strong>${late?' · <span class="no">zu spät</span>':''}`,`<span class="${c.full||w||late?'warn':''}">${st}</span>`,'',`<div class="g"><span class="${late?'no':''}"><u>Frist</u> ${when(c.due)}</span>${fr?`<span><u>Prämie</u> ${eu(fr.bonus)}${fr.late?', 1 Verspätung':''}</span>`:''}${c.kom&&c.out?`<span>Geht raus per ${ROUTES[c.out].n}</span>`:''}</div>`+a.map(q=>`<div class="a">${q}</div>`).join(''),pr?`<div class="bar"><i style="width:${pr*100}%"></i></div>`:'')}
+ if(Sim.vk(c,'out')==='lkw'&&c.via===undefined&&!c.shady&&!c.bk&&S.fleet.length&&c.st!=='out')a.push(`<button class="btn f ${c.own?'on':''}" data-a="own:${c.id}">${c.own?`Eigener Lkw liefert, +${eu(c.pay*OWNBONUS)}`:'Kunde holt selbst ab'}</button>`);
+ return card('c'+c.id,c.shady?'sh':'',cl?cl.col:c.bk?BCOL:'#777',Sim.cn(c),fr?`${c.no} von ${fr.count}`:c.kom?'Kombi':c.prio?'Vorrang':c.bk?'Eigene Ware':'',c.bk==='mehl'?'':eu(c.pay-c.adv),`${wo()}<strong>${c.n} × ${g.n}</strong>${late?' · <span class="no">zu spät</span>':''}`,`<span class="${c.full||w||late?'warn':''}">${st}</span>`,'',`<div class="g"><span class="${late?'no':''}"><u>Frist</u> ${when(c.due)}</span>${fr?`<span><u>Prämie</u> ${eu(fr.bonus)}${fr.late?', 1 Verspätung':''}</span>`:''}${c.kom&&c.out?`<span>Geht raus per ${ROUTES[c.out].n}</span>`:''}</div>`+a.map(q=>`<div class="a">${q}</div>`).join(''),pr?`<div class="bar"><i style="width:${pr*100}%"></i></div>`:'')}
 const item=(i,n,d,b)=>`<div class="it"><div class="ic">${ic(i)}</div><div><b>${n}</b><p>${d}</p></div>${b}</div>`;
 const buy=(a,c,dis,l)=>`<button class="btn ${dis||S.cash<c?'':'p'}" data-a="${a}" ${dis?'disabled':''}>${l||eu(c)}</button>`;
 const W={
@@ -850,8 +934,8 @@ const W={
    return`<article class="tk"><div class="h"><i class="sw" style="background:var(--or)"></i><b>${f.name}</b><em style="font-size:17px">${T.n}</em></div><div class="g"><span style="grid-column:1/3">${st}</span><span><u>Lädt</u> bis ${T.cap} Paletten</span><span><u>Touren</u> ${f.tours}</span><span style="grid-column:1/3">${r.n}<u>: ${r.d}</u></span><span class="${c<45?'no':c<70?'warn':'ok'}" style="grid-column:1/3">Zustand ${c} %${c<45?', Pannen drohen':''}</span></div><div class="bar"><i style="width:${c}%;${c<45?'background:var(--rd)':''}"></i></div><div class="a"><button class="btn f" data-a="fix:${f.id}" ${f.st!=='frei'||c>=97?'disabled':''}>Warten${c<97?', '+eu(Sim.fixCost(f)):''}</button><button class="btn" data-a="tsell:${f.id}" ${f.st!=='frei'?'disabled':''}>Verkaufen</button></div></article>`}).join('')+
   (S.fleet.length?`<button class="btn ${S.autoOwn?'on':''}" style="width:100%" data-a="auto">Neue Aufträge selbst ausliefern: ${S.autoOwn?'an':'aus'}</button>`:'<p style="margin:2px 0 4px">Mit eigenen Lkw lieferst du selbst aus und bekommst 30 % mehr pro Auftrag. Dafür zahlst du Fahrer, Sprit und Wartung.</p>')+
   Object.entries(TRUCKS).map(([k,t])=>item('lkw',t.n,`Bis ${t.cap} Paletten. Fahrer 110 € am Tag.`,S.fleet.length>=FLEETMAX?'<button class="btn" disabled>Hof voll</button>':buy('truck:'+k,t.cost))).join('')},
- orte(){const T=SITES[1];if(S.sites.length<2)return item('flug',T.n,T.d,S.rep<T.rep?`<span class="btn" style="opacity:.6">ab ${T.rep} ★</span>`:buy('bsite',T.cost))+`<p>Was dort anders ist:</p><p style="color:var(--mut);font-weight:500">Eigene Kunden mit eiliger Ware, die oft nur einen halben Tag liegt. Frachtflugzeuge statt Zug und Schiff. Dazu Kombi-Aufträge: Die Ware kommt an einem Standort an und geht am anderen raus. Du startest dort mit mittlerer Halle, zwei Rampen und drei Staplern. Voraussetzung ist die große Halle in Süd.</p>`;
-  return S.sites.map((_,k)=>Sim.with(k,()=>{let c=0,b=0;S.racks.forEach(r=>{c+=Sim.capOf(r);b+=r.s.filter(Boolean).length});const p=c?b/c*100:0;return`<article class="tk"><div class="h">${ic(k?'flug':'hall')}<b>${SITES[k].n}</b></div><div class="g"><span>${STAGES[S.stage].n}</span><span>${S.forks.length} Stapler, ${S.docks} Rampen</span><span>${b} von ${c} Plätzen belegt</span><span>${S.cons.length} Aufträge laufen</span></div><div class="bar"><i style="width:${p}%"></i></div><div class="a"><button class="btn f" data-a="site:${k}">Auf der Karte zeigen</button></div></article>`})).join('')+`<button class="btn ${S.autoMove?'on':''}" style="width:100%" data-a="amove">Kombi-Ware automatisch verlagern: ${S.autoMove?'an':'aus'}</button><p style="color:var(--mut);font-weight:500">Verlagert wird mit einem freien eigenen Lkw. Ist keiner da, fährt nach anderthalb Stunden eine Spedition, zum Beispiel ${eu(Sim.hire(10))} für 10 Paletten. Andere eingelagerte Ware verschiebst du über die Auftragskarte.</p>`},
+ orte(){const T=SITES[1],bk=item('back','Bäckerei',S.bk?`Stufe ${S.bk.st}, backt ${BAK[S.bk.st-1].n} Paletten Brot am Tag.`:'Eigener Betrieb gegenüber von Süd. Braucht das Logistikzentrum in Süd.','<button class="btn" data-a="haus">Ansehen</button>');if(S.sites.length<2)return bk+item('flug',T.n,T.d,S.rep<T.rep?`<span class="btn" style="opacity:.6">ab ${T.rep} ★</span>`:buy('bsite',T.cost))+`<p>Was dort anders ist:</p><p style="color:var(--mut);font-weight:500">Eigene Kunden mit eiliger Ware, die oft nur einen halben Tag liegt. Frachtflugzeuge statt Zug und Schiff. Dazu Kombi-Aufträge: Die Ware kommt an einem Standort an und geht am anderen raus. Du startest dort mit mittlerer Halle, zwei Rampen und drei Staplern. Voraussetzung ist die große Halle in Süd.</p>`;
+  return bk+S.sites.map((_,k)=>Sim.with(k,()=>{let c=0,b=0;S.racks.forEach(r=>{c+=Sim.capOf(r);b+=r.s.filter(Boolean).length});const p=c?b/c*100:0;return`<article class="tk"><div class="h">${ic(k?'flug':'hall')}<b>${SITES[k].n}</b></div><div class="g"><span>${STAGES[S.stage].n}</span><span>${S.forks.length} Stapler, ${S.docks} Rampen</span><span>${b} von ${c} Plätzen belegt</span><span>${S.cons.length} Aufträge laufen</span></div><div class="bar"><i style="width:${p}%"></i></div><div class="a"><button class="btn f" data-a="site:${k}">Auf der Karte zeigen</button></div></article>`})).join('')+`<button class="btn ${S.autoMove?'on':''}" style="width:100%" data-a="amove">Kombi-Ware automatisch verlagern: ${S.autoMove?'an':'aus'}</button><p style="color:var(--mut);font-weight:500">Verlagert wird mit einem freien eigenen Lkw. Ist keiner da, fährt nach anderthalb Stunden eine Spedition, zum Beispiel ${eu(Sim.hire(10))} für 10 Paletten. Andere eingelagerte Ware verschiebst du über die Auftragskarte.</p>`},
  strecke(){return Sim.with(0,()=>Object.entries(ROUTES).filter(([k])=>k!=='flug'||S.sites.length>1).map(([k,r])=>item(k==='stadt'?'van':r.veh,r.n,r.d+(k==='bahn'?' Unterhalt 180 € am Tag.':k==='hafen'?' Unterhalt 320 € am Tag.':''),S.routes[k]||k==='flug'?'<span class="ok">Offen</span>':S.rep<r.rep?`<span class="btn" style="opacity:.6">ab ${String(r.rep).replace('.',',')} ★</span>`:buy('route:'+k,r.cost))).join(''))},
  stadt(){const z=q=>Math.round(q).toLocaleString('de-DE'),n=Sim.pdone(),i=Sim.rank(),N=RANKS[i+1],p=S.proj;
   const rk=`<div class="rk">${ic('hall')}<div><span class="n"><b>${RANKS[i][0]}</b><em>${N?`dann ${N[0]}`:'höchster Rang'}</em></span><div class="bar"><i style="width:${N?Math.min(100,S.st.pal/N[1]*100):100}%"></i></div><small>${N?`${z(S.st.pal)} von ${z(N[1])} Paletten${N[2]?`, ${n} von ${N[2]} Projekt${N[2]>1?'en':''}`:''}`:z(S.st.pal)+' Paletten bewegt'}</small></div></div>`;
@@ -860,7 +944,15 @@ const W={
   const li=Object.keys(PROJ).filter(k=>!p||k!==p.k).map(k=>{const P=PROJ[k],d=S.pd[k];return item(P.ic,P.n,d?P.g:`${P.g} <span class="nd">Braucht ${P.need} ${P.u}.</span>`,d?`<button class="btn" data-a="pmap:${k}">Fertig</button>`:p?`<span class="btn" style="opacity:.6">${eu(P.cost)}</span>`:!Sim.pstar()?`<span class="btn" style="opacity:.6">ab ${PREP} ★</span>`:!Sim.pfree(k)?`<button class="btn" disabled>${P.vor}</button>`:buy('pstart:'+k,Sim.rate(k),0,'3 × '+eu(Sim.rate(k))))}).join('');
   return run+rk+(p||n>=4?'':'<p class="hint">Such dir ein Projekt aus. Du zahlst in drei Raten, dazwischen zählt jede pünktlich gelieferte passende Palette.</p>')+li+'<button class="btn" style="width:100%;margin-top:6px" data-a="goals">Alle Ziele ansehen</button>'},
  kunden(){return`<button class="btn" style="width:100%" data-a="season">Saisonkalender</button>`+CLIENTS.filter(c=>(!c.o||S.sites.length>1)&&(!c.pj||S.pd[c.pj])).map(c=>{const l=Sim.lvl(c.id),un=c.rep>S.rep;return`<div class="it" style="padding:6px 0;${un?'opacity:.5':''}"><i class="sw" style="background:${c.col}"></i><div><b>${c.n}</b><p>${c.o?'Flughafen, ':''}${c.eil?'Eilaufträge, doppelter Preis':CARGO[c.k].n+', stark im '+SEAS[c.s]}${un?`, ruft ab ${String(c.rep).replace('.',',')} ★ an`:l?`, Stammkunde Stufe ${l}: zahlt ${l*5} % mehr`:''}</p></div></div>`}).join('')}};
+const std=h=>h<1?'unter 1 Stunde':h<1.5?'1 Stunde':h<48?Math.round(h)+' Stunden':Math.round(h/24)+' Tage';
 const V={
+ haus(){const B=S.bk,L=BAK[B?B.st:0],kv=(a,b,c='')=>`<div class="kv"><span>${a}</span><span class="${c}">${b}</span></div>`,gate=!Sim.bcan();
+  if(!B)return`<p>Hier kann deine eigene <b>Bäckerei</b> stehen. Mehl kommt per Lkw in deine Halle, das Brot geht von dort in die Stadt.</p>${kv('Backt am Tag',L.n+' Paletten Brot')}${kv('Mehl kostet',eu(MEHL)+' je Palette')}${kv('Brot bringt',eu(BROT)+' je Palette')}${kv('Löhne und Strom',eu(L.up)+' am Tag')}<div class="qb"><button class="btn f ${gate||S.cash<L.cost?'':'p'}" data-a="bbuy" ${gate?'disabled':''}>${gate?'Erst das Logistikzentrum in Süd bauen':'Bäckerei bauen, '+eu(L.cost)}</button></div>`;
+  const n=BAK[B.st-1],way=Sim.bway(),nx=Sim.with(0,()=>S.cons.filter(c=>c.bk==='mehl').map(c=>Math.max(c.tout,S.t)+90)).concat(B.tr.filter(t=>t.k==='mehl'||t.k==='eil').map(t=>t.t0+t.d)).sort((a,b)=>a-b)[0],hb=Sim.with(0,()=>S.cons.reduce((a,c)=>a+(c.bk==='brot'?c.n:0),0)),eil=B.tr.some(t=>t.k==='eil');
+  const st=B.why==='mehl'?(B.sum||!nx?'steht still, kein Mehl':'wartet auf das erste Mehl'):B.why?'steht still, Lager voll':'backt';
+  const eng=B.eng==='mehl'?'Im Lager ist kein Platz für neues Mehl. Nimm weniger Aufträge an oder stell Palettenregale auf.':B.eng==='brot'?'Im Lager ist kein Platz für das Brot. Nimm weniger Aufträge an oder stell Palettenregale auf.':B.eng==='geld'?'Für neues Mehl fehlt das Geld.':'';
+  return kv('Zustand',st,B.why&&(B.sum||!nx)?'no':'ok')+kv('Mehl reicht noch',B.mehl>0?std(B.mehl/n.n*24):'gar nicht',B.mehl>0?'':'no')+kv('Nächstes Mehl',nx?when(Math.ceil(nx/10)*10)+(way?`, ${Math.round(way)} Paletten`:''):'nicht bestellt')+kv('Backt am Tag',n.n+' Paletten Brot')+kv('Brot im Lager',hb+' Paletten')+(eng?`<p class="hint no">${eng}</p>`:'')+
+   `<div class="qb"><button class="btn f" data-a="beil" ${eil?'disabled':''}>${eil?'Mehl ist unterwegs':'Mehl eilig holen, '+eu(Sim.eilN()*EILMEHL)}</button><button class="btn f ${L&&S.cash>=L.cost?'p':''}" data-a="bbuy" ${L?'':'disabled'}>${L?'Ausbauen, '+eu(L.cost):'Voll ausgebaut'}</button></div><button class="btn ${B.auto?'on':''}" style="width:100%;margin-top:8px" data-a="bauto">Mehl selbst nachbestellen: ${B.auto?'an':'aus'}</button><p class="hint" style="color:var(--mut)">${L?`Stufe ${B.st+1} backt ${L.n} Paletten am Tag. `:''}Eilig kostet Mehl ${eu(EILMEHL)} statt ${eu(MEHL)} je Palette, ist aber in einer Stunde da.</p>`},
  auftraege(){const two=S.sites.length>1,use=k=>!two||flt==='all'||+flt===k;
   const con=all(k=>{const sn={};return S.cons.slice().sort((a,b)=>a.tin-b.tin).filter(c=>{if(!c.fr||c.st!=='booked')return true;if(sn[c.fr])return false;return sn[c.fr]=1}).map(c=>({k,t:c.st==='booked'?c.tin:c.due,h:conCard(c)}))}).sort((a,b)=>a.t-b.t);
   const off=all(k=>[...(S.fo?[{k,t:-1,h:frameCard(S.fo)}]:[]),...S.offers.map(o=>({k,t:o.shady?-2:o.tin,h:offerCard(o)}))]).sort((a,b)=>a.t-b.t);
@@ -875,13 +967,13 @@ const V={
   (T!=='stapler'?'':`<h3>Wer macht was?</h3><p style="margin:0 0 4px;color:var(--mut);font-weight:500">Teile Stapler fest ein, wenn sich Ein- und Auslagern in die Quere kommen.</p>`+all(k=>S.forks.map((f,i)=>`<div class="it" style="padding:5px 0"><div><b>${two?nm(k)+' ':'Stapler '}${i+1}</b></div>${[['all','Alles'],['in','Rein'],['out','Raus']].map(([r,l])=>`<button class="btn ${f.role===r?'on':''}" data-a="role:${k}:${i}:${r}">${l}</button>`).join('')}</div>`)).join(''))},
  technik(){const o={};for(const k in TECH)(o[TECH[k].b]=o[TECH[k].b]||[]).push(k);const im={Fuhrpark:'lkw',Lager:'build',Stapler:'fork',Büro:'cash',Wache:'haz'};return Object.entries(o).filter(([b])=>b===sub.technik).map(([b,ks])=>ks.map(k=>{const t=TECH[k];const d=S.tech[k]?'<span class="ok">Aktiv</span>':S.rep<t.rep?`<span class="btn" style="opacity:.6">ab ${String(t.rep).replace('.',',')} ★</span>`:t.pre&&!S.tech[t.pre]?`<button class="btn" disabled>nach ${TECH[t.pre].n}</button>`:buy('tech:'+k,t.cost);return item(im[b],t.n,t.d,d)}).join('')).join('')},
  verkehr(){return W[sub.verkehr]()},
- kasse(){const L={auftrag:'Aufträge',tour:'Eigene Touren',fuhr:'Sprit und Werkstatt',sped:'Speditionen',krumm:'Krumme Geschäfte',schutz:'Schutzgeld',bau:'Investitionen',strafe:'Strafen',miete:'Miete',lohn:'Löhne',technik:'Strom und Wartung',zins:'Zinsen',steuer:'Steuern'};const u=Sim.upkeep();const m=Math.max(1,...S.hist.map(h=>Math.abs(h.net)));const lo=Math.min(0,...S.hist.map(h=>h.net))<0?25:0;
+ kasse(){const L={auftrag:'Aufträge',brot:'Brot verkauft',mehl:'Mehl gekauft',baeck:'Bäckerei, Löhne und Strom',tour:'Eigene Touren',fuhr:'Sprit und Werkstatt',sped:'Speditionen',krumm:'Krumme Geschäfte',schutz:'Schutzgeld',bau:'Investitionen',strafe:'Strafen',miete:'Miete',lohn:'Löhne',technik:'Strom und Wartung',zins:'Zinsen',steuer:'Steuern'};const u=Sim.upkeep();const m=Math.max(1,...S.hist.map(h=>Math.abs(h.net)));const lo=Math.min(0,...S.hist.map(h=>h.net))<0?25:0;
   const bl=l=>Object.entries(l).filter(([,v])=>Math.round(v)).map(([k,v])=>`<div class="kv"><span>${L[k]||k}</span><span class="${v<0?'':'ok'}">${eu(v)}</span></div>`).join('');const y=S.hist[S.hist.length-1];
   const fx=-Object.values(u).reduce((a,b)=>a+b,0);if(sub.kasse==='fix')return`${bl(Object.fromEntries(Object.entries(u).map(([k,v])=>[k,-v])))}<div class="kv s"><span>Jede Nacht</span><span>${eu(fx)}</span></div><p style="color:var(--mut);font-weight:500;margin:4px 0">Dazu 15 % Steuer auf den Tagesgewinn.</p>`;if(sub.kasse==='heute')return(S.hist.length?`<b>Gewinn pro Tag, bester Tag ${eu(S.st.best)}</b><div id="chart">${S.hist.slice(-20).map(h=>{const p=Math.abs(h.net)/m*(h.net<0?lo:100-lo);return`<div><i class="${h.net<0?'n':''}" style="height:${Math.max(2,p)}%;${h.net<0?`top:${100-lo}%`:`bottom:${lo}%`}"></i></div>`}).join('')}</div>`:'')+
   `${S.hist.length?"<h3>Heute</h3>":""}${bl(S.today)||'<p style="margin:0">Noch keine Buchungen.</p>'}<div class="kv"><span>Fixkosten, kommen um Mitternacht</span><span>${eu(fx)}</span></div>${y?`<h3>Gestern: ${eu(y.net)}</h3>${bl(y.l)}`:''}`;
   return`<div class="kv"><span>Kredit, 1 % Zins am Tag</span><span>${eu(S.loan)} von ${eu(Sim.creditMax())}</span></div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn d f" data-a="loan:2500">2.500 € leihen</button><button class="btn f" data-a="loan:-2500" ${S.loan?'':'disabled'}>2.500 € tilgen</button></div>`}};
-function sheet(){const s=$('#sheet');s.hidden=!tab;if(!tab)return;s.setAttribute('aria-label',TABS.find(q=>q[0]===tab)[1]);s.classList.toggle('big',big);
- const nO=sum(()=>S.offers.length+(S.fo?1:0)),nC=sum(()=>S.cons.length),sh=SUB[tab].map(([k,l])=>`<button data-a="seg:${k}" class="${sub[tab]===k?'on':''}">${l}${tab==='auftraege'&&(k==='neu'?nO:nC)?`<i>${k==='neu'?nO:nC}</i>`:''}</button>`).join('');if(sh!==shg){shg=sh;s.querySelector('.seg').innerHTML=sh}
+function sheet(){const s=$('#sheet');s.hidden=!tab;if(!tab)return;s.setAttribute('aria-label',tab==='haus'?'Bäckerei':TABS.find(q=>q[0]===tab)[1]);s.classList.toggle('big',big);s.classList.toggle('haus',tab==='haus');
+ const nO=sum(()=>S.offers.length+(S.fo?1:0)),nC=sum(()=>S.cons.length),sh=tab==='haus'?`<h2 class="qh">${S.bk?'Bäckerei, Stufe '+S.bk.st:'Freies Grundstück'}</h2>`:SUB[tab].map(([k,l])=>`<button data-a="seg:${k}" class="${sub[tab]===k?'on':''}">${l}${tab==='auftraege'&&(k==='neu'?nO:nC)?`<i>${k==='neu'?nO:nC}</i>`:''}</button>`).join('');if(sh!==shg){shg=sh;s.querySelector('.seg').innerHTML=sh}
  const b=$('#body'),h=V[tab]();dirty=false;if(h===shh)return;shh=h;const y=b.scrollTop;b.innerHTML=h;b.scrollTop=y}
 let shh='',shg='';
 const SUB={auftraege:[['neu','Anfragen'],['lauf','Laufend']],bauen:[['regale','Regale'],['halle','Halle'],['stapler','Stapler']],technik:['Lager','Stapler','Fuhrpark','Büro','Wache'].map(q=>[q,q]),verkehr:[['fuhr','Fuhrpark'],['strecke','Strecken'],['orte','Standorte'],['kunden','Kunden'],['stadt','Stadt']],kasse:[['heute','Heute'],['fix','Fixkosten'],['bank','Bank']]};
@@ -893,8 +985,10 @@ function dialog(h,html,btn='Weiter',cb,extra=''){$('#modal').innerHTML=`<div cla
 function closeM(){$('#modal').innerHTML='';fast=1}
 function title(){const l=cl||local();play=false;$('#hud').hidden=$('#tabs').hidden=true;tab=null;sheet();
  $('#modal').innerHTML=`<div class="modal"><div class="w"><h1>Rampe Süd</h1><p>Eine kleine Halle am Kanal, ein Stapler, kaum Geld. Mach daraus den größten Umschlagplatz Frankens.</p>${l&&!l.over?`<button class="btn p" data-a="cont">Weiterspielen, Tag ${Math.floor(l.t/DAY)+1}</button>`:''}<button class="btn ${l&&!l.over?'':'p'}" style="${l&&!l.over?'color:var(--ink)':''}" data-a="new:relax">${l&&!l.over?'Neu: ':''}Gemütlich</button><button class="btn" style="color:var(--ink)" data-a="new:std">${l&&!l.over?'Neu: ':''}Standard</button><button class="btn" style="background:none;color:#fff;min-height:44px;margin:0" data-a="xin">Spielstand einfügen</button><small>Gemütlich: Die Bank rettet dich immer. Standard: Pleite oder zweite Razzia heißt Schluss.</small></div></div>`}
+const BNEU='<p>Gegenüber von Süd ist ein Gewerbegebiet entstanden. Ab dem <b>Logistikzentrum</b> baust du dort deine eigene Bäckerei.</p><p>Mehl und Brot laufen durch deine Halle und brauchen dort Platz im Palettenregal. Tippe auf das Gebäude, um es zu steuern.</p>';
 function start(s,mode){let up=0;if(s)up=Sim.load(s);else Sim.fresh(mode);cl=null;play=true;speed=1;closeM();stopPlace();hs='';$('#hud').hidden=$('#tabs').hidden=false;home();view.h=innerWidth<innerHeight?15.5:9.5;place();resetGfx();hud();save();
- if(up===4)dialog('Neu: Stadtprojekte','<p>Unter <b>Verkehr, Stadt</b> baust du ab 4 Sternen ein Volksfest, einen größeren Hafen, ein Klinikum und eine Landebahn.</p><p>Du zahlst in drei Raten, dazwischen zählt jede pünktlich gelieferte passende Palette. Dazu gibt es Ränge für deinen Betrieb.</p><p>Dein Spielstand läuft einfach weiter.</p>');
+ if(up===4)dialog('Neu: Stadtprojekte','<p>Unter <b>Verkehr, Stadt</b> baust du ab 4 Sternen ein Volksfest, einen größeren Hafen, ein Klinikum und eine Landebahn.</p><p>Du zahlst in drei Raten, dazwischen zählt jede pünktlich gelieferte passende Palette. Dazu gibt es Ränge für deinen Betrieb.</p>'+BNEU+'<p>Dein Spielstand läuft einfach weiter.</p>');
+ else if(up===5)dialog('Neu: Deine Bäckerei',BNEU+'<p>Dein Spielstand läuft einfach weiter.</p>','Weiter',null,'<button class="btn d" data-a="bneu">Grundstück ansehen</button>');
  else if(up)dialog('Neu in Version 1.3','<p><b>Eine Karte:</b> Süd und Flughafen liegen jetzt an derselben Straße. Wisch einfach hinüber oder tippe oben auf einen Standort. Das Kartensymbol zeigt beide.</p><p><b>Eine Auftragsliste:</b> Alle Anfragen stehen zusammen und lassen sich nach Standort filtern.</p>'+(up===3?'<p>Dein Spielstand läuft einfach weiter.</p>':''));
  if(up&&up<3)dialog('Neu im Spiel','<p><b>Zweiter Standort:</b> Unter Verkehr, Standorte eröffnest du eine Halle am Flughafen. Dort landen Frachtflugzeuge.</p><p><b>Verlagern:</b> Du schickst Ware per Lkw von einer Halle in die andere. Kombi-Aufträge leben davon und zahlen extra.</p>'+(up===1?'<p><b>Außerdem:</b> eigene Lkw, Großverträge und Saisongeschäft.</p>':'')+'<p>Dein Spielstand läuft einfach weiter.</p>');
  if(!s)dialog('Dein erster Tag','<p>Unter <b>Aufträge</b> warten Kunden. Der Zettel sagt dir, ob die Ware ins Lager passt und ob eine Rampe frei ist.</p><p>Lkw kommen und gehen von selbst, die Stapler auch. Du entscheidest, was rein darf und wo die Regale stehen.</p>','Aufträge ansehen',()=>{tab='auftraege';sheet();hud()})}
@@ -913,9 +1007,13 @@ const at=k=>Sim.with(k,()=>{const h=Sim.hall();return[h.x0+h.w/2+.6+OX*k,h.z0+h.
 let anim=null;const fly=(x,z,h=view.h)=>{anim={x,z,h}},home=()=>{anim=null;[view.x,view.z]=at(S.cur);place()};
 const wide=()=>innerWidth<innerHeight;
 const A={
+ bneu(){dlgCb=null;closeM();A.haus()},
+ haus(){stopPlace();if(place_)return;tab='haus';big=false;$('#body').scrollTop=0;innerWidth<820?fly(1.5,40.5,21):fly(5,44,14);dirty=true;sheet();hud()},
+ bbuy(){const neu=!S.bk;if(!say(Sim.buyBak())){snd.goal();float('−'+eu(BAK[S.bk.st-1].cost),6,3,42);if(neu)toast('Deine Bäckerei steht. Das erste Mehl ist bestellt.','good')}sheet();hud()},
+ beil(){if(!say(Sim.eilMehl()))snd.cash();sheet();hud()},bauto(){S.bk.auto=S.bk.auto?0:1;sheet()},
  ppay(){if(!say(Sim.payProj()))snd.build();sheet();hud()},pstart(k){if(!say(Sim.payProj(k))){snd.goal();A.pmap(k)}sheet();hud()},pmap(k){stopPlace();big=false;fly(PROJ[k].x,PROJ[k].z+({volks:5,hafen:-3}[k]??3),k==='bahn2'?17:13);sheet()},pgo(){closeM();dlgCb=null;tab='verkehr';sub.verkehr='stadt';$('#body').scrollTop=0;sheet();hud()},
  site(k){k=+k;if(k>=S.sites.length)return;stopPlace();Sim.view(k);fly(...at(k),wide()?15.5:10.5);dirty=true;hud()},
- map(){stopPlace();fly(OX/2+9.5,9,clamp(27/Math.min(1.4,innerWidth/innerHeight),24,60));hud()},flt(f){flt=f;$('#body').scrollTop=0;sheet()},
+ map(){stopPlace();fly(OX/2+1,17,clamp(32/Math.min(1.4,innerWidth/innerHeight),29,72));hud()},flt(f){flt=f;$('#body').scrollTop=0;sheet()},
  bsite(){if(say(Sim.buySite()))return;snd.goal();tab=null;sheet();buildStatic();Sim.with(1,drawRacks);A.site(1);dialog('Willkommen am Flughafen','<p>Deine zweite Halle steht ein Stück weiter an derselben Straße. Wisch hinüber oder tippe oben auf einen Standort.</p><p>Stell zuerst Regale für die Ware auf, die hier gefragt ist: Kühlware und Elektronik fliegen am liebsten.</p>','Aufträge ansehen',()=>{tab='auftraege';sub.auftraege='neu';sheet();hud()})},
  amove(){S.autoMove=S.autoMove?0:1;sheet()},move(i){if(!say(atC(i,()=>Sim.move(+i))))toast('Wird zum Verladen vorbereitet.');sheet()},
  facc(k){if(!say(Sim.with(+k,()=>Sim.acceptFrame())))snd.goal();sheet();hud()},fdec(k){Sim.with(+k,()=>{S.fo=null});sheet();hud()},own(i){say(atC(i,()=>Sim.setOwn(+i)));sheet()},
@@ -927,7 +1025,7 @@ const A={
  sh(i,d){say(atC(i,()=>Sim.shift(+i,+d)));sheet()},prio(i){atC(i,()=>{const c=S.cons.find(q=>q.id===+i);if(c)c.prio=c.prio?0:1});sheet()},dk(i){atC(i,()=>{const c=S.cons.find(q=>q.id===+i);if(c)c.dock=c.dock+1>=S.docks?-1:c.dock+1});sheet()},
  place(k){startPlace(k)},prot(){place_.r=place_.r?0:1;ghostUp()},pstop(){stopPlace()},
  pok(){const p=place_;if(p.mv){if(!say(Sim.moveRack(p.mv.id,p.x,p.z,p.r)))snd.build();stopPlace();return}const r=Sim.buyRack(p.kind,p.x,p.z,p.r);if(say(r))return;snd.build();float('−'+eu(KINDS[p.kind].cost),p.x+1+OX*p.k,2.5,p.z);for(const d of[2,-2,4,-4]){const x=p.r?p.x:p.x+d,z=p.r?p.z+d:p.z;if(!Sim.canPlace(p.kind,x,z,p.r)){p.x=x;p.z=z;break}}ghostUp();hud()},
- fork(k){if(!say(Sim.with(+k,()=>Sim.buyFork())))snd.build();sheet();hud()},dock(k){if(!say(Sim.with(+k,()=>Sim.buyDock())))snd.build();sheet()},expand(k){if(!say(Sim.with(+k,()=>Sim.expand()))){snd.goal();fly(...at(+k),Math.max(Math.min(view.h,24),15))}sheet()},
+ fork(k){if(!say(Sim.with(+k,()=>Sim.buyFork())))snd.build();sheet();hud()},dock(k){if(!say(Sim.with(+k,()=>Sim.buyDock())))snd.build();sheet()},expand(k){if(!say(Sim.with(+k,()=>Sim.expand()))){snd.goal();fly(...at(+k),Math.max(Math.min(view.h,24),15));if(+k===0&&Sim.bcan()&&!S.bk)toast('Jetzt kannst du gegenüber eine Bäckerei bauen.','good')}sheet()},
  role(k,i,r){Sim.with(+k,()=>S.forks[+i].role=r);sheet()},tech(k){if(!say(Sim.buyTech(k)))snd.goal();sheet()},route(k){if(!say(Sim.with(0,()=>Sim.buyRoute(k)))){snd.goal();const v={bahn:[19,8],hafen:[9,1],autobahn:[10,24]}[k];tab=null;fly(v[0],v[1])}sheet();hud()},
  loan(a){say(Sim.borrow(+a));sheet();hud()},
  mv(i){closeM();atR(i,()=>{Sim.want=Sim.k});Sim.view(Sim.want);startPlace(S.racks.find(q=>q.id===+i).kind,S.racks.find(q=>q.id===+i))},sell(i){if(!say(atR(i,()=>Sim.sellRack(+i))))snd.cash();closeM()},
@@ -953,7 +1051,7 @@ cv.addEventListener('pointermove',e=>{if(!pt.has(e.pointerId))return;const o=pt.
  const a=ground(...m0);if(pt.size===2){const d=Math.hypot(nw[0][0]-nw[1][0],nw[0][1]-nw[1][1]);if(pin)view.h*=pin/d;pin=d;place()}const b=ground(...m1);view.x+=a.x-b.x;view.z+=a.z-b.z;place()});
 function toTile(g){const p=place_,x=Math.round(g.x-OX*p.k-(p.r?.5:1)),z=Math.round(g.z-(p.r?1:.5));if(x!==p.x||z!==p.z){p.x=x;p.z=z;ghostUp()}}
 const up=e=>{if(!pt.has(e.pointerId))return;pt.delete(e.pointerId);pin=0};
-cv.addEventListener('click',e=>{/* erst beim Klick reagieren, sonst trifft derselbe Tipp noch den Dialog */if(mvd<8&&play&&!pt.size){if(place_)toTile(ground(e.clientX,e.clientY));else{const id=hitRack(e.clientX,e.clientY);if(id)atR(id,()=>rackDlg(id));else if(tab)A.close()}}});
+cv.addEventListener('click',e=>{/* erst beim Klick reagieren, sonst trifft derselbe Tipp noch den Dialog */if(mvd<8&&play&&!pt.size){if(place_)toTile(ground(e.clientX,e.clientY));else{const id=hitRack(e.clientX,e.clientY);const g=ground(e.clientX,e.clientY);if(id)atR(id,()=>rackDlg(id));else if(tab!=='haus'&&g.x>-4&&g.x<19&&g.z>33.5&&g.z<56.5)A.haus();else if(tab)A.close()}}});
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 cv.addEventListener('wheel',e=>{e.preventDefault();anim=null;const a=ground(e.clientX,e.clientY);view.h*=Math.exp(e.deltaY*.0012);place();const b=ground(e.clientX,e.clientY);view.x+=a.x-b.x;view.z+=a.z-b.z;place()},{passive:false});
 addEventListener('keydown',e=>{if(!play)return;const k=e.key;if(k===' '&&e.target===document.body){speed=speed?0:1;hud();e.preventDefault()}else if('124'.includes(k)){speed=+k;hud()}else if(k==='Escape'){place_?stopPlace():A.close()}else if(k==='r'&&place_)A.prot();else if(k==='Enter'&&place_&&!place_.err&&e.target===document.body)A.pok()});
@@ -967,6 +1065,9 @@ function marks(){const box=$('#marks'),seen={},far=view.h>28;if(play&&!far)Sim.e
   e.style.transform=`translate(${Math.round(a)}px,${Math.round(b)}px) translate(-50%,-50%)`}));
  /* Überblick: ein Schild je Halle statt vieler kleiner Marken */
  if(play&&far)Sim.each(k=>{const id='s'+k;seen[id]=1;let e=mk[id];if(!e){e=mk[id]=document.createElement('button');e.className='mk big';e.dataset.a='site:'+k;box.append(e)}let c=0,b=0;S.racks.forEach(r=>{c+=Sim.capOf(r);b+=r.s.filter(Boolean).length});const w=S.cons.filter(q=>q.full&&q.st==='in'||S.t>q.due).length,h=`${ic(k?'flug':'hall')}<span>${nm(k)}<small>${c?Math.round(b/c*100):0} % voll${w?', '+w+' Problem'+(w>1?'e':''):''}</small></span>`;if(e._h!==h){e.innerHTML=h;e._h=h}const[a,y]=toScr(9+OX*k,6,5);e.style.transform=`translate(${Math.round(clamp(a,75,innerWidth-80))}px,${Math.round(y)}px) translate(-50%,-100%)`});
+ /* Bäckerei: Schild im Überblick, aus der Nähe nur bei Stillstand */
+ {const B=S.bk,st=B&&B.why&&B.sum,can=!B&&Sim.bcan();if(play&&tab!=='haus'&&(far&&(B||can)||st)){const id='bak';seen[id]=1;let e=mk[id];if(!e){e=mk[id]=document.createElement('button');e.dataset.a='haus';box.append(e)}const k='mk big'+(st?' bad':'');if(e.className!==k)e.className=k;
+  const h=ic('back')+`<span>${B?'Bäckerei':'Baugrund'}<small>${!B?eu(BAK[0].cost):st?(B.why==='mehl'?'kein Mehl':'Lager voll'):B.mehl>0?'backt':'wartet auf Mehl'}</small></span>`;if(e._h!==h){e.innerHTML=h;e._h=h}const[a,y]=toScr(7,4,40);if(a<-60||a>innerWidth+60||y<0||y>innerHeight+60)e.style.visibility='hidden';else e.style.visibility='';e.style.transform=`translate(${Math.round(far?clamp(a,75,innerWidth-80):a)}px,${Math.round(y)}px) translate(-50%,-100%)`}}
  for(const k in mk)if(!seen[k]){mk[k].remove();delete mk[k]}}
 /* --- Ablauf --- */
 let last=0,acc=0,sv=0,ovr=0;
