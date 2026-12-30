@@ -1,0 +1,13 @@
+{
+  "name": "Rampe Süd",
+  "short_name": "Rampe Süd",
+  "description": "Lager- und Logistik-Aufbauspiel",
+  "lang": "de",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1b2030",
+  "theme_color": "#1b2030",
+  "icons": [{ "src": "apple-touch-icon.png", "sizes": "512x512", "type": "image/png" }]
+}
