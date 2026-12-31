@@ -31,7 +31,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 #cash b{font:800 23px/1 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}#cash.neg b{color:#ff8d7c}
 #cash small{font-size:12px;line-height:1.2;color:#b9c0d2;white-space:nowrap}
 #clock{flex-direction:column;gap:0;justify-content:center;min-width:86px;padding:6px 8px}
-#clock b{font:800 21px/1 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}#clock small{font-size:12px;color:#b9c0d2;line-height:1.2;white-space:nowrap}
+#clock b{font:800 21px/1 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}#clock small{font-size:12px;color:#b9c0d2;line-height:1.2;white-space:nowrap}#clock.nacht small{color:var(--ye)}
 #stars{gap:1px;padding:6px 9px;color:#4a5370}#stars svg{width:15px;height:15px;stroke:none;fill:currentColor}
 #menu{padding:0;width:44px;justify-content:center}
 #speed{background:var(--ink);border-radius:12px;padding:3px;display:flex;box-shadow:0 3px 0 rgba(15,18,30,.28)}
@@ -1092,7 +1092,7 @@ function draw(sec){frame++;const real=Math.min(sec,.1);
 <script>
 /* ===== Bedienung ===== */
 {
-const VERSION='2.1';
+const VERSION='2.1.1';
 const $=q=>document.querySelector(q),KEY='rampe-sued-1';
 const IC={getreide:'M12 21V9M12 9c-3 0-4-2-4-5 3 0 4 2 4 5zM12 9c3 0 4-2 4-5-3 0-4 2-4 5zM12 15c-3 0-5-1-5-5 3 0 5 2 5 5zM12 15c3 0 5-1 5-5-3 0-5 2-5 5z',milch:'M9 3h6M9 3v4l-3 4v10h12V11l-3-4V3M6 14h12',kartoffel:'M5 13c-1-5 4-9 9-8s7 6 5 10-5 5-8 4-5-2-6-6zM10 10h.01M14 12h.01M11 15h.01',kuchen:'M3 20h18M5 20v-7h14v7M5 13c0-4 4-6 7-6s7 2 7 6M12 7V4',keks:'M12 3a9 9 0 100 18 9 9 0 000-18M9 9h.01M14 8h.01M8 14h.01M13 13h.01M16 15h.01',futter:'M7 4h10l-2 4c4 3 4 8 3 12H6C5 16 5 11 9 8z',fluss:'M2 9h6v6H2zM16 9h6v6h-6zM8 12h8M12 9.500l2.500 2.500-2.500 2.500',laden:'M4 10l2-6h12l2 6M4 10v10h16V10M4 10h16M9 20v-6h6v6',muehle:'M5 21l2-11h10l2 11zM12 10l-7-7M12 10l7-7M12 10l-6 5M12 10l6 5',hof:'M3 21V11l9-7 9 7v10zM8 21v-7h8v7M8 14l8 7M16 14l-8 7',back:'M4 11c0-4 4-6 8-6s8 2 8 6c0 1-.6 2-2 2v6H6v-6c-1.4 0-2-1-2-2zM9 9l1.500 2M13 9l1.500 2',box:'M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9',build:'M4 21V4M20 21V4M4 9h16M4 16h16M8 9V5h4v4M13 16v-4h4v4',tech:'M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 100 8 4 4 0 000-8',route:'M6 3v18M18 3v18M12 4v3M12 10.500v3M12 17v3',cash:'M4 20V10M10 20V4M16 20v-7M22 20H2',x:'M6 6l12 12M18 6L6 18',dn:'M6 9l6 6 6-6',menu:'M4 7h16M4 12h16M4 17h16',flag:'M5 21V4h13l-3 4 3 4H5',lkw:'M2 6h12v10H2zM14 10h4l3 3v3h-7M6 19a2 2 0 100-4 2 2 0 000 4M17 19a2 2 0 100-4 2 2 0 000 4',zug:'M6 4h12v12H6zM6 10h12M8 20l2-4M16 20l-2-4',schiff:'M3 14h18l-3 6H6zM7 14V9h9v5M11 9V5',flug:'M3 13l7-2V5a2 2 0 014 0v6l7 2v2l-7-1v4l2 2H8l2-2v-4l-7 1z',map:'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14',van:'M2 7h12l5 4v5H2zM6 19a2 2 0 100-4 2 2 0 000 4M16 19a2 2 0 100-4 2 2 0 000 4',fork:'M4 17V9h6l3 8zM17 5v14h4M7 20a2 2 0 100-4 2 2 0 000 4M12 20a2 2 0 100-4 2 2 0 000 4',star:'M12 2l3 7 7 .6-5.300 4.700L18.400 22 12 17.900 5.600 22l1.700-7.700L2 9.600 9 9z',door:'M4 21V7l8-4 8 4v14M8 21v-9h8v9M8 16h8',hall:'M3 21V9l9-6 9 6v12zM8 21v-7h8v7',rot:'M20 11a8 8 0 10-2 6M20 4v7h-7',plus:'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z',ok:'M5 13l5 5L20 6',cold:'M12 2v20M3 7l18 10M21 7L3 17',haz:'M12 3l10 18H2zM12 10v5M12 18v.100',in:'M12 3v12M7 10l5 5 5-5M4 21h16',out:'M12 15V3M7 8l5-5 5 5M4 21h16'};
 const ic=(n,c='')=>`<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
@@ -1144,7 +1144,7 @@ const sum=fn=>{let r=0;Sim.each(()=>r+=fn());return r},all=fn=>{const r=[];Sim.e
  atR=(id,fn)=>{let r,d=0;Sim.each(()=>{if(!d&&S.racks.some(c=>c.id===+id)){d=1;r=fn()}});return r};
 function hud(){const u=Sim.upkeep(),fix=Object.values(u).reduce((a,b)=>a+b,0);
  const c=$('#cash');c.children[0].textContent=eu(S.cash);c.children[1].textContent=`Mitternacht −${eu(fix)}`;c.classList.toggle('neg',S.cash<fix);
- const k=$('#clock');k.children[0].textContent=hm(Math.floor(S.t/10)*10);k.children[1].textContent=`Tag ${Math.floor(S.t/DAY)+1}, ${SEAS[Math.floor(S.t/DAY/8)%4]}`;
+ const k=$('#clock');k.children[0].textContent=hm(Math.floor(S.t/10)*10);k.classList.toggle('nacht',!!nx);k.children[1].textContent=nx?'Nacht, schneller':`Tag ${Math.floor(S.t/DAY)+1}, ${SEAS[Math.floor(S.t/DAY/8)%4]}`;
  /* Hinweis am Reiter: Rate fällig oder Projekt bezahlbar */
  const pn=Sim.pdue(),br=!!Sim.brems();
  const far=view.h>28,n=sum(()=>S.offers.length+(S.fo?1:0)),key=[S.rep.toFixed(1),S.cur,far,S.sites.length,speed,br,tab==='haus'&&hk,gew(),Sim.eig(),S.paid.length,Sim.prog(Sim.nextGoal()),n,tab,mute,pn,S.proj&&S.proj.k+S.proj.got+'/'+S.proj.paid,Sim.pdone(),Object.keys(PROJ).some(k=>Sim.pcan(k))].join();if(key===hs)return;hs=key;
@@ -1311,7 +1311,7 @@ const WNEU='<p>Ware zwischen Hof, Mühle, Lager und Bäckerei fährt nicht mehr 
  FNEU='<p>Eröffne eigene <b>Filialen</b> und verkaufe dort dein Brot für deutlich mehr als am Großmarkt. Deine Lkw bringen es auf festen Touren hin.</p><p>Du legst fest, welcher Lkw wann fährt und wie viel in jedem Laden liegen soll. Zu wenig kostet Umsatz, zu viel verdirbt.</p>',
  BNEU='<p>Gegenüber von Süd ist ein Gewerbegebiet entstanden. Ab der <b>Großen Halle</b> baust du dort deinen eigenen Bauernhof, deine Mühle oder deine Bäckerei.</p><p>Die Ware läuft durch deine Halle und braucht dort Platz. Tippe auf ein Gebäude, um es zu steuern.</p>',
  MNEU='<p>Deine Bäckerei bekommt Nachbarn. Die <b>Mühle</b> macht das Mehl selbst, der <b>Bauernhof</b> liefert ihr das Getreide. So sparst du den teuren Zukauf.</p><p>Tippe auf ein Grundstück im Gewerbegebiet, um zu bauen.</p>';
-function start(s,mode){let up=0;if(s)up=Sim.load(s);else Sim.fresh(mode);cl=null;play=true;speed=1;closeM();stopPlace();hs='';$('#hud').hidden=$('#tabs').hidden=false;home();view.h=innerWidth<innerHeight?15.5:9.5;place();resetGfx();hud();save();
+function start(s,mode){let up=0;if(s)up=Sim.load(s);else Sim.fresh(mode);cl=null;play=true;speed=1;nx=ruhe=0;eigenT=-1;closeM();stopPlace();hs='';$('#hud').hidden=$('#tabs').hidden=false;home();view.h=innerWidth<innerHeight?15.5:9.5;place();resetGfx();hud();save();
  if(up===4)dialog('Neu: Stadtprojekte','<p>Unter <b>Verkehr, Stadt</b> baust du ab 4 Sternen ein Volksfest, einen größeren Hafen, ein Klinikum und eine Landebahn.</p><p>Du zahlst in drei Raten, dazwischen zählt jede pünktlich gelieferte passende Palette. Dazu gibt es Ränge für deinen Betrieb.</p>'+BNEU+'<p>Dein Spielstand läuft einfach weiter.</p>');
  else if(up===5)dialog('Neu: Deine Bäckerei',BNEU+'<p>Dein Spielstand läuft einfach weiter.</p>','Weiter',null,'<button class="btn d" data-a="bneu">Grundstück ansehen</button>');
  else if(up===6)dialog('Neu: Mühle und Bauernhof',MNEU+'<p>Dein Spielstand läuft einfach weiter.</p>','Weiter',null,'<button class="btn d" data-a="bneu">Grundstück ansehen</button>');
@@ -1357,7 +1357,7 @@ const A={
  truck(k){if(!say(Sim.buyTruck(k))){snd.goal();const f=S.fleet[S.fleet.length-1];toast(`${f.name} fährt ab jetzt für dich.`,'good');fly(-1,20)}sheet();hud()},fix(i){if(!say(Sim.fixTruck(+i)))snd.build();sheet()},auto(){S.autoOwn=S.autoOwn?0:1;sheet()},
  tsell(i){const f=S.fleet.find(q=>q.id===+i);if(f)dialog('Lkw verkaufen?',`<p>Für den Lkw von ${f.name} bekommst du ${eu(TRUCKS[f.kind].cost*.5*f.cond/100)}.</p>`,'Behalten',null,`<button class="btn" style="color:var(--rd)" data-a="tsell2:${i}">Verkaufen</button>`)},tsell2(i){if(!say(Sim.sellTruck(+i)))snd.cash();closeM();sheet()},
  season(){const n=Sim.sea(),left=SDAYS-Math.floor(S.t/DAY)%SDAYS;dialog('Saisonkalender',`<p>Jetzt ist ${SEAS[n]}, noch ${left} ${left===1?'Tag':'Tage'}. Saisonkunden rufen öfter an und zahlen 35 % mehr. Drei Tage vorher wollen sie schon einlagern.</p>`+SEAS.map((s,i)=>`<div class="kv" style="${i===n?'font-weight:700':''}"><span>${s}</span><span style="text-align:right">${CLIENTS.filter(c=>c.s===i&&(!c.pj||S.pd[c.pj])&&(!c.o||S.sites.length>1)).map(c=>c.n).join(', ')}</span></div>`).join('')+'<br>','Schließen')},
- tab(t){tab=tab===t?null:t;open_='';dirty=true;$('#body').scrollTop=0;sheet();hud()},close(){tab=null;big=false;sheet();hud()},seg(s){sub[tab]=s;open_='';$('#body').scrollTop=0;sheet()},op(i){open_=open_===i?'':i;sheet();const e=$('.oc.op');if(e)e.scrollIntoView({block:'nearest'})},grow(){big=!big;sheet()},speed(s){speed=+s;hud()},
+ tab(t){tab=tab===t?null:t;open_='';dirty=true;$('#body').scrollTop=0;sheet();hud()},close(){tab=null;big=false;sheet();hud()},seg(s){sub[tab]=s;open_='';$('#body').scrollTop=0;sheet()},op(i){open_=open_===i?'':i;sheet();const e=$('.oc.op');if(e)e.scrollIntoView({block:'nearest'})},grow(){big=!big;sheet()},speed(s){if(+s&&performance.now()-nxT<1500)eigenT=nachtNr();speed=+s;hud()},
  acc(i){const r=atC(i,()=>Sim.accept(+i));if(!say(r))snd.cash();sheet();hud()},dec(i){atC(i,()=>Sim.decline(+i));sheet();hud()},
  sh(i,d){say(atC(i,()=>Sim.shift(+i,+d)));sheet()},prio(i){atC(i,()=>{const c=S.cons.find(q=>q.id===+i);if(c)c.prio=c.prio?0:1});sheet()},dk(i){atC(i,()=>{const c=S.cons.find(q=>q.id===+i);if(c)c.dock=c.dock+1>=S.docks?-1:c.dock+1});sheet()},
  place(k){startPlace(k)},prot(){place_.r=place_.r?0:1;ghostUp()},pstop(){stopPlace()},
@@ -1395,7 +1395,7 @@ function hitHaus(px,py){if(S.bk)for(const k in FIL){const[x,z,w,d,h]=FIL[k].h;fo
 cv.addEventListener('click',e=>{/* erst beim Klick reagieren, sonst trifft derselbe Tipp noch den Dialog */if(mvd<8&&play&&!pt.size){if(place_)toTile(ground(e.clientX,e.clientY));else{const id=hitRack(e.clientX,e.clientY);const g=ground(e.clientX,e.clientY);if(id)atR(id,()=>rackDlg(id));else{const w=hitHaus(e.clientX,e.clientY);if(tab==='haus'&&tk_()>=0&&w.startsWith('f.')&&S.fil[w.slice(2)])A.tstop(w.slice(2));else if(w&&(tab!=='haus'||w!==hk))A.haus(w);else if(tab)A.close()}}}});
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 cv.addEventListener('wheel',e=>{e.preventDefault();anim=null;const a=ground(e.clientX,e.clientY);view.h*=Math.exp(e.deltaY*.0012);place();const b=ground(e.clientX,e.clientY);view.x+=a.x-b.x;view.z+=a.z-b.z;place()},{passive:false});
-addEventListener('keydown',e=>{if(!play)return;const k=e.key;if(k===' '&&e.target===document.body){speed=speed?0:1;hud();e.preventDefault()}else if('124'.includes(k)){speed=+k;hud()}else if(k==='Escape'){place_?stopPlace():A.close()}else if(k==='r'&&place_)A.prot();else if(k==='Enter'&&place_&&!place_.err&&e.target===document.body)A.pok()});
+addEventListener('keydown',e=>{if(!play)return;const k=e.key;if(k===' '&&e.target===document.body){speed=speed?0:1;hud();e.preventDefault()}else if('124'.includes(k))A.speed(k);else if(k==='Escape'){place_?stopPlace():A.close()}else if(k==='r'&&place_)A.prot();else if(k==='Enter'&&place_&&!place_.err&&e.target===document.body)A.pok()});
 /* --- Marken --- */
 const mk={};
 /* Große Schilder: erst Wunschplatz merken, dann überdeckte nach unten rücken */
@@ -1417,10 +1417,20 @@ function marks(){const box=$('#marks'),seen={},far=view.h>28;if(play&&!far)Sim.e
   /* laufende Betriebe nur mit Namen, damit die Filialen Platz haben */const h=ic(HIC[w])+`<span>${HAUS[w].n}${B&&!st?'':`<small>${!B?'Bauen, '+eu(HAUS[w].L[0].cost):HSTAT[w](B)}</small>`}</span>`;if(e._h!==h){e.innerHTML=h;e._h=h;e._w=0;e.setAttribute('aria-label',HAUS[w].n)}setz(e,toScr({bk:7,mu:37,hof:-20}[w],w==='mu'?7:4,40),far)}
  ordnen();
  for(const k in mk)if(!seen[k]){mk[k].remove();delete mk[k]}}
+/* --- Nacht: läuft von selbst schneller, solange an der Rampe Ruhe ist und nichts zu entscheiden ist --- */
+const NACHT=12;let nx=0,ruhe=0,eigenT=-1,nxT=-1e9;/* nx: Tempo der schnellen Nacht oder 0, nxT: wann ein Tipp sie zuletzt unterbrach, ruhe: Sekunden im eigenen Tempo, eigenT: Nacht, für die der Spieler selbst gewählt hat */
+const nachtNr=()=>Math.floor((S.t-12*H)/DAY),wach=()=>{if(nx)nxT=performance.now();ruhe=Math.max(ruhe,tab?12:5)};
+function still(){const h=S.t%DAY/H;if(h>=6&&h<20)return false;let ok=true;
+ Sim.each(()=>{if(!ok)return;const bald=o=>o.exp-S.t<H;
+  if(S.veh.some(v=>v.st!=='leave')||S.offers.some(o=>bald(o)&&Sim.check(o).fits)||S.fo&&bald(S.fo)&&Sim.checkFrame(S.fo).fits)ok=false});return ok}
+function tempo(sec){ruhe=Math.max(0,ruhe-sec);const a=nx;
+ nx=speed&&!place_&&!ruhe&&!pt.size&&eigenT!==nachtNr()&&still()?Math.min(NACHT,(nx||speed)+sec*8):0;if(!a!==!nx)hud();return place_?0:nx||speed}
+for(const e of['pointerdown','wheel','keydown'])addEventListener(e,wach,{capture:true,passive:true});
+for(const k of['bstill','shady','frame','toast']){const f=Sim.on[k];Sim.on[k]=(...a)=>{if(k!=='toast'||a[1]==='bad')wach();f(...a)}}
 /* --- Ablauf --- */
 let last=0,acc=0,sv=0,ovr=0;
 function loop(t){requestAnimationFrame(loop);const sec=Math.min(.1,(t-last)/1000||0);last=t;if(!S)return;
- if(play&&fast&&!S.over)Sim.step(sec,place_?0:speed);else if(!play){/* Titelbild lebt */Sim.step(sec,1)}
+ if(play&&fast&&!S.over)Sim.step(sec,tempo(sec));else if(!play){/* Titelbild lebt */Sim.step(sec,1)}
  if(anim){const q=1-Math.exp(-sec*6);view.x+=(anim.x-view.x)*q;view.z+=(anim.z-view.z)*q;view.h+=(anim.h-view.h)*q;if(Math.hypot(anim.x-view.x,anim.z-view.z)+Math.abs(anim.h-view.h)<.05)anim=null;place()}
  if(play&&S.sites.length>1&&!place_&&!anim){const d=k=>Math.hypot(view.x-OX*k-9,view.z-14),o=1-S.cur;if(d(o)+5<d(S.cur)){Sim.view(o);dirty=true}}
  const wo=tab&&innerWidth<820&&innerHeight>innerWidth?.2:0;if(Math.abs(wo-vOff)>.002){vOff+=(wo-vOff)*(1-Math.exp(-sec*10));place()}
@@ -1438,7 +1448,7 @@ function boot(){if(!window.THREE){$('#modal').innerHTML='<div class="modal"><div
 /* Offline spielbar, nur auf der eigenen Webseite */
 if('serviceWorker'in navigator&&isSecureContext&&/^http/.test(location.protocol)&&!window.claude)addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{}));
 document.addEventListener('visibilitychange',()=>{if(document.hidden)save(true);else update()});addEventListener('pagehide',()=>save());
-window.__t={A,start,get S(){return S},ghost:()=>place_,setSpeed(v){speed=v}};
+window.__t={A,start,get S(){return S},ghost:()=>place_,setSpeed(v){speed=v},get nacht(){return nx}};
 /* Vom Home-Bildschirm gestartet lässt iOS unten einen Streifen frei, solange das Dokument kürzer als der Schirm ist.
    Bleibt er trotzdem, zählt er als Abstand zum Home-Strich, damit die Leiste nicht zu hoch sitzt. */
 function fit(){if(!navigator.standalone)return;const e=document.documentElement,p=innerHeight>innerWidth,g=p?screen.height-document.body.getBoundingClientRect().height:0;
