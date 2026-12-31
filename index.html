@@ -119,7 +119,7 @@ h3{font:800 18px 'Barlow Condensed',sans-serif;margin:14px 0 2px}
 #sheet .seg button,.flt button{position:relative}#sheet .seg button::before,.flt button::before{content:'';position:absolute;inset:-4px 0}
 #grip::after{content:'';position:absolute;inset:-12px 0 0}#sites button{position:relative}#sites button::before{content:'';position:absolute;inset:-3px 0}#body.hoch button.wf,.hoch button.wf{min-height:44px}.wf{position:relative}.wf::before{content:'';position:absolute;inset:-4px 0}
 .pr .q .btn,.kv.st span:last-child .btn{min-width:44px;min-height:44px}.kv .x{position:relative}.kv .x::before{content:'';position:absolute;inset:-5px}
-.it p,.pr small,.tr small,.lk,.rk em,.rk small{font-size:13px}.oc .m>span{font-size:14px;line-height:18px}.oc .z small{font-size:13px}.oc .zt{display:flex;align-items:center}.oc .zt span{overflow:hidden;text-overflow:ellipsis}
+.it p,.pr small,.tr small,.lk,.rk em,.rk small{font-size:13px}.oc .m>span{font-size:14px;line-height:18px}.oc .z small{font-size:13px}.zs{display:flex;flex-wrap:wrap;column-gap:4px}.oc .zt{display:flex;align-items:center}.oc .zt span{overflow:hidden;text-overflow:ellipsis}
 .sum button{flex:1;background:#ece5d6;border-radius:10px;padding:5px 9px;color:var(--mut);text-align:left;min-height:44px;line-height:1.35}#sites .neu{color:var(--ye)}#sites .on.neu{color:var(--ink)}
 .gross #body{zoom:1.15}.gross .toast,.gross .modal .w{zoom:1.08}
 </style></head><body>
@@ -273,6 +273,7 @@ const FIL={alt:{n:'Altstadt',cost:20000,up:600,d:5,p:2200,se:[1,.7,1,1.4],r:'m',
  FST=[{cap:8,f:1,up:1},{cap:16,f:1.6,up:1.6,cost:40000}],TAB=[6,10,14,18],TMAX=3,AUF=7,ZU=19,/* Werksfahrten: von (a) nach (b), WX = Stelle der Rampen an der Gewerbestraße, SPED = Preis einer Fahrt mit der Spedition */
  WF={korn:{a:'hof',b:'mk',w:'hof',g:'korn'},mher:{a:'mw',b:'nord',w:'mu',g:'mehl'},mehl:{a:'hall',b:'bm'},her:{a:'bw',b:'nord',w:'bk',g:'brot'},milch:{a:'hof',b:'nord',w:'hof',g:'milch'},kart:{a:'hof',b:'nord',w:'hof',g:'kart'},kvk:{a:'hof',b:'nord',w:'hof',g:'korn'},futter:{a:'mw',b:'hof',w:'mu',g:'futter'},fvk:{a:'mw',b:'nord',w:'mu',g:'futter'},kuchen:{a:'bw',b:'nord',w:'bk',g:'kuchen'},kekse:{a:'bw',b:'nord',w:'bk',g:'kekse'}},WX={bw:3.3,bm:.3,mw:36,mk:44,hof:-17.5},SPED=400,QUER=[-40.5,-8.5,23.5,55.5,87.5],TV=1.7,HALT=18;
 const KETTE=['fil','filk','brot','baeck','mehl','mue','korn','vmu','hof','vhof','ftour','werk'];/* Kassenbuch: alles, was zur eigenen Ware gehört */
+const LUFT=[15,-50];/* Minuten Luft bis zur Frist: darunter knapp, darunter sicher zu spät. Die Vorhersage liegt meist 40 bis 60 Minuten zu vorsichtig */
 const PREP=4,PHASE=['Fundament','Rohbau','Ausbau'];
 /* Rang: bewegte Paletten und fertige Stadtprojekte */
 const RANKS=[['Schuppen',0,0],['Lagerhaus',250,0],['Stadtlager',1000,0],['Umschlagplatz',2500,0],['Großlager',4500,1],['Drehkreuz',7000,2],['Frankenlager',10000,4]];
@@ -557,6 +558,8 @@ const Sim={
  busyRack(r){return r.s.some(Boolean)||S.forks.some(f=>f.job&&(f.job.rack===r.id))},
  sellRack(id){const r=S.racks.find(q=>q.id===id);if(!r||Sim.busyRack(r))return'Erst leeren';S.racks=S.racks.filter(q=>q!==r);S.cash+=KINDS[r.kind].cost*.5;Sim.replan();Sim.emit('racks')},
  moveRack(id,x,z,r){const k=S.racks.find(q=>q.id===id);if(S.forks.some(f=>f.job&&f.job.rack===id))return'Hier arbeitet gerade ein Stapler';const b=Sim.canPlace(k.kind,x,z,r,id);if(b)return b;k.x=x;k.z=z;k.r=r;Sim.replan();Sim.emit('racks')},
+ /* Anteil der Zeit zwischen 6 und 20 Uhr, in der die Stapler zu tun hatten, morgens der Wert von gestern */
+ busy(){const u=S.forks.map(f=>f.u).filter(Boolean),h=u.reduce((a,q)=>a+q[2],0),w=u.length&&h/u.length>4*H;if(w)return{d:'Heute',p:u.reduce((a,q)=>a+q[1],0)/h};const g=u.filter(q=>q[3]>=0);return g.length?{d:'Gestern',p:g.reduce((a,q)=>a+q[3],0)/g.length}:null},
  forkCost(){return 2600+S.forks.length*700},
  addFork(){const i=S.forks.length;S.forks.push({id:Sim.id(),x:GW-1,z:GD-2-(i%8),a:0,path:[],job:null,st:'idle',w:0,role:'all',load:[]})},
  dockCost(){return 1200+S.docks*1100},
@@ -570,7 +573,9 @@ const Sim={
  mk(c,route,n,tin,days,plain,x={}){const sz=plain?0:Sim.seaOf(c);const g=CARGO[c.k],R=ROUTES[route],lv=Sim.lvl(c.id);tin=Math.round(tin/30)*30;
   let p=n*(125+42*days)*g.m*(x.out==='flug'||route==='flug'?ROUTES.flug.pay:R.pay)*(x.via!==undefined?1.25:1)*(.9+S.rep*.1)*(1+lv*.05)*rnd(.9,1.18);if(S.tech.handel)p*=1.12;if(S.ev==='messe')p*=1.25;if(sz===1)p*=1.35;if(sz===2)p*=1.2;
   const tout=Math.round((tin+days*DAY+ri(-6,6)*30)/30)*30;
-  return{id:Sim.id(),client:c.id,k:c.k,route,n,tin,tout,due:tout+Math.max(3.5*H,n*(n>14?16:28)),pay:Math.round(p/10)*10,exp:Math.min(S.t+ri(9,16)*H,tin-20),st:'offer',i:0,o:0,dock:-1,prio:0,sea:sz,...x}},
+  return{id:Sim.id(),client:c.id,k:c.k,route,n,tin,tout,due:tout+Sim.frist(n),pay:Math.round(p/10)*10,exp:Math.min(S.t+ri(9,16)*H,tin-20),st:'offer',i:0,o:0,dock:-1,prio:0,sea:sz,...x}},
+ /* Ein einzelner Stapler schafft große Ladungen nicht in der üblichen Zeit, der Kunde gibt dann mehr */
+ frist(n){return Math.max(3.5*H,n*(n>14?16:28),S.forks.length<2?n*36+50:0)},
  lvl(id){return Math.min(5,Math.floor((S.xp[id]||0)/3))},
  offer(){const max=S.tech.dispo?7:5;if(S.offers.filter(o=>!o.shady).length>=max)return;
   if(S.sites.length>1&&Math.random()<.22&&Sim.kombi())return;if(S.pd.klinik&&Math.random()<.1&&Sim.eil())return;
@@ -587,8 +592,9 @@ const Sim={
   const c=pick(ok),r=pick(c.r.filter(r=>S.routes[r]).concat(S.routes[c.r[0]]?[]:[]));if(!r)return;const R=ROUTES[r],cp=Sim.cap(CARGO[c.k].rack);let n=ri(R.min+1,Math.max(R.min+1,Math.min(R.max,Math.round(cp*.4))));n=Math.max(2,Math.min(n,cp));
   const gap=ri(2,3),count=ri(4,6),t0=Math.floor(S.t/DAY)*DAY+(gap>2?2:1)*DAY+ri(7,14)*H,q=Sim.mk(c,r,n,t0,gap-1,1),each=Math.round(q.pay*1.05/10)*10;
   S.fo={id:Sim.id(),client:c.id,k:c.k,route:r,n,t0,gap,count,each,bonus:Math.round(each*count*.25/50)*50,exp:Math.min(S.t+20*H,t0-2*H)};Sim.emit('frame')},
- frameCons(f){return[...Array(f.count).keys()].map(i=>{const tin=f.t0+i*f.gap*DAY,tout=tin+(f.gap-1)*DAY;return{id:-1-i,client:f.client,k:f.k,route:f.route,n:f.n,tin,tout,due:tout+Math.max(3.5*H,f.n*(f.n>14?16:28)),pay:f.each,adv:0,exp:0,st:'booked',i:0,o:0,dock:-1,prio:0,sea:0,no:i+1}})},
+ frameCons(f){return[...Array(f.count).keys()].map(i=>{const tin=f.t0+i*f.gap*DAY,tout=tin+(f.gap-1)*DAY;return{id:-1-i,client:f.client,k:f.k,route:f.route,n:f.n,tin,tout,due:tout+Sim.frist(f.n),pay:f.each,adv:0,exp:0,st:'booked',i:0,o:0,dock:-1,prio:0,sea:0,no:i+1}})},
  checkFrame(f){const kind=CARGO[f.k].rack,free=Math.min(...Sim.frameCons(f).map(c=>Sim.cap(kind)-Sim.peak(kind,c.tin,c.due,-99)));return{free,cap:Sim.cap(kind),fits:free>=f.n}},
+ ratFrame(f){const c=Sim.checkFrame(f);if(c.cap<f.n)return{...c,st:0};const M=Sim.merk();return{...c,...M['f'+f.id]=M['f'+f.id]||Sim.last(Sim.frameCons(f))}},
  acceptFrame(){const f=S.fo;if(!f)return;if(Sim.cap(CARGO[f.k].rack)<f.n)return'So viele Plätze hast du nicht';S.fo=null;S.frames.push({id:f.id,client:f.client,count:f.count,bonus:f.bonus,ok:0,late:0});Sim.frameCons(f).forEach(c=>{c.id=Sim.id();c.fr=f.id;c.own=Sim.wantOwn(c);S.cons.push(c)});S.st.acc++;S.st.frames++;Sim.goals();Sim.emit('ui')},
  frameStep(c,ok){const f=S.frames.find(q=>q.id===c.fr);if(!f)return;ok?f.ok++:f.late++;const n=Sim.cn(c);
   if(f.late>=2){S.frames=S.frames.filter(q=>q!==f);S.cons=S.cons.filter(q=>q.fr!==f.id||q.st!=='booked');Sim.rep(-.2);Sim.emit('toast',n+' kündigt den Großvertrag: zu oft unpünktlich.','bad')}
@@ -625,10 +631,54 @@ const Sim={
  risk(){return clamp(Math.round(S.heat+(S.tech.kamera?8:0)),2,90)},
  peak(kind,a,b,skip){const inc=S.sites.flatMap((q,i)=>q&&i!==Sim.k?q.cons.filter(c=>c.via===Sim.k):[]);const cs=S.cons.concat(inc).filter(c=>c.id!==skip&&CARGO[c.k].rack===kind).map(c=>({n:c.n,a:c.tin,b:Math.max(c.due,S.t+60)}));let p=0;
   for(const t of[a,...cs.map(c=>c.a).filter(t=>t>a&&t<b)]){let s=0;cs.forEach(c=>{if(c.a<=t&&c.b>t)s+=c.n});p=Math.max(p,s)}return p},
- check(o){if(o.via!==undefined&&o.via!==Sim.k){const h=Sim.check({...o,via:undefined}),d=Sim.with(o.via,()=>Sim.check({...o,via:undefined}));return{...h,free:Math.min(h.free,d.free),cap:Math.min(h.cap,d.cap),fits:h.fits&&d.fits,dock:ROUTES[o.route].veh==='lkw'?h.dock:null}}
+ check(o){if(o.via!==undefined&&o.via!==Sim.k){const h=Sim.check({...o,via:undefined}),d=Sim.with(o.via,()=>Sim.check({...o,via:undefined}));return{...h,free:Math.min(h.free,d.free),cap:Math.min(h.cap,d.cap),fits:h.fits&&d.fits}}
   const g=CARGO[o.k],cap=Sim.cap(g.rack),need=g.need&&!S.tech[g.need];const free=cap-Sim.peak(g.rack,o.tin,o.due,o.id);
-  return{free,cap,need,fits:!need&&free>=o.n,dock:Sim.dockLoad(o)}},
- dockLoad(o){const I=Sim.vk(o,'in')==='lkw',O=Sim.vk(o,'out')==='lkw';if(!I&&!O)return null;const f=t=>S.cons.filter(q=>q.id!==o.id&&((q.st==='booked'&&Sim.vk(q,'in')==='lkw'&&Math.abs(q.tin-t)<150)||(Sim.vk(q,'out')==='lkw'&&Math.abs(q.tout-t)<150))).length;return Math.max(I?f(o.tin):0,O?f(o.tout):0)},
+  return{free,cap,need,fits:!need&&free>=o.n}},
+ /* --- Schaffen die Stapler das? ---
+    Minuten je Palette und Stapler: zweimal anfassen, dazu Hin- und Rückweg zwischen Rampe und Regal */
+ mpp(kind){const dx=Math.round(16-1.5*(S.docks-1)),fl=Sim.flood(dx,GD-1);let a=0,n=0,m=0;for(const q of S.racks)if(q.kind===kind){const d=Sim.reach(fl,q).d;if(d<99){a+=d;n++;m=Math.max(m,d)}}
+  /* zwischen mittlerem und weitestem Regal: die nahen sind oft schon voll */
+  return(2*(S.tech.scanner?4:8)+2*(n?a/n*.5+m*.5:8)*6/Sim.speed())/(S.tech.doppel?1.8:1)},
+ /* Alle Fahrzeuge der nächsten Tage. z = ab wann, nach = Fahrt, die vorher drin sein muss, art = welcher Stellplatz */
+ fahrten(extra,bis){const J=[],t=S.t,Z={},mpp=k=>Z[k]=Z[k]||Sim.mpp(k),art=(c,d)=>c.shady?'lkw':Sim.vk(c,d);
+  const auf=c=>{const m=mpp(CARGO[c.k].rack),b=c.st==='booked'||c.st==='offer'||c.st==='transit',an=c.st==='transit'?c.arr:c.tin,v=b?null:S.veh.find(v=>v.con===c.id),da=!!v&&v.st!=='queue',va=v&&(v.kind==='van'?'lkw':v.kind),weg=v&&v.st==='arrive'?(1-v.p)*(va==='lkw'?34:60):0,x={c,id:c.id,m,due:c.due,prio:c.prio,weg};let e=null;
+   if((c.st==='in'||b)&&(!b||an<bis))J.push(e={...x,d:'in',z:b?Math.max(an,t):v&&!da?v.t0:t,n:c.n-(b?0:c.i),art:va||(c.her||c.st==='transit'?'lkw':art(c,'in')),da});
+   if(c.st==='out')J.push({...x,d:'out',z:v&&!da?v.t0:t,n:c.n-c.o,art:va||art(c,'out'),da});
+   else if(c.via!==undefined&&c.via!==Sim.k){if(c.tout<bis)J.push({...x,d:'out',due:c.tout-3*H,z:b?Math.max(an,t):t,n:c.n,art:'lkw',nach:e})}
+   else if(c.tout<bis&&!Sim.innen(c))J.push({...x,d:'out',z:Math.max(c.tout,t),n:c.n,art:art(c,'out'),nach:e})};
+  for(const c of S.cons)auf(c);S.sites.forEach((q,i)=>{if(q&&i!==Sim.k)q.cons.forEach(c=>{if(c.via===Sim.k)auf(Sim.dort(c))})});
+  for(const c of extra)auf(c);return J.sort((a,b)=>a.z-b.z)},
+ /* Ein verlagerter Auftrag aus Sicht des Zielortes: kommt per Lkw, etwa sechs Stunden nach der Ankunft am ersten Ort */
+ dort(c){return{...c,via:undefined,her:1,st:'booked',tin:Math.min(c.tout-2*H,Math.max(S.t,c.tin)+6*H)}},
+ /* Spielt die Fahrten grob voraus. Ergebnis je Auftrag: Minuten Luft bis zur Frist, negativ = zu spät. ohne: 1 = Landebahn, Gleis und Kai immer frei, 2 = auch jede Rampe */
+ voraus(J,ohne){const L={},nE=S.forks.filter(f=>f.role!=='out').length,nA=S.forks.filter(f=>f.role!=='in').length,N=S.forks.length,two=S.tech.doppel?2:1,dt=12;
+  /* eigene Betriebe fahren nebenbei durch die Halle */
+  const G=!Sim.k&&S.wf.g?['mher','mehl','her','kuchen','kekse','milch','kart','kvk','fvk'].reduce((a,j)=>a+(S.wf.g[j]||0),0):0,F=clamp(1-G*2*Sim.mpp('regal')/DAY/Math.max(1,N),.4,1);
+  const D={lkw:ohne>1?99:S.docks,zug:ohne?99:1,flug:ohne?99:1,schiff:ohne?99:S.pd.hafen?2:1};let A=[],i=0,t=S.t;const W=[],frei=[];for(const j of J){j.r=Math.max(.3,j.n);j.e=0}
+  while(i<J.length||W.length||A.length){if(!W.length&&!A.length&&i<J.length)t=Math.max(t,J[i].z-34);
+   while(i<J.length&&J[i].z-34<=t)W.push(J[i++]);
+   for(let k=frei.length;k--;)if(frei[k][0]<=t)D[frei.splice(k,1)[0][1]]++;
+   for(let k=0;k<W.length;k++){const j=W[k];if(j.nach&&!j.nach.e||D[j.art]<1&&!j.da)continue;D[j.art]--;j.a=j.da?t+j.weg:Math.max(t+(j.art==='lkw'?34:j.art==='schiff'&&S.pd.hafen?75:60),j.z);A.push(j);W.splice(k--,1)}
+   const B=A.filter(j=>j.a<=t+dt/2);for(const j of B){j.s=(j.prio?-1e6:0)+(j.d==='out'?j.due-t:6*H+j.a-t);j.g=0}
+   let e=nE,a=nA;for(let k=0;k<N;k++){let b=null;for(const j of B)if((j.d==='in'?e:a)>0&&j.r>j.g*two&&(!b||j.s+j.g*50<b.s+b.g*50))b=j;if(!b)break;b.g++;b.d==='in'?e--:a--}
+   t+=dt;for(const j of B)if(j.g){j.r-=j.g*dt*F/j.m;if(j.r<=.01){j.e=t+j.r*j.m/j.g/F;frei.push([j.e+(j.art==='lkw'?14:27),j.art]);if(j.d==='out')L[j.id]=j.due-j.e-j.m*.2}}
+   A=A.filter(j=>!j.e);if(t>S.t+20*DAY)break}
+  for(const j of J)if(j.d==='out'&&!j.e)L[j.id]=-999;return L},
+ /* st 0 = geht gut, 1 = knapp, 2 = ein Auftrag käme zu spät. Zählt auch, was der neue Auftrag bei den anderen anrichtet.
+    w = woran es liegt (flug, zug, schiff, rampe, stapler), um und wer = welches Fahrzeug den Platz schon hat */
+ last(cs){const bis=Math.ceil(Math.max(...cs.map(c=>c.due))/DAY)*DAY+3*H,neu=new Set(cs.map(c=>c.id)),M=Sim.merk(),alt=M['a'+bis]=M['a'+bis]||Sim.voraus(Sim.fahrten([],bis)),J=Sim.fahrten(cs,bis),
+   g=l=>l===undefined?0:l<LUFT[1]?2:l<LUFT[0]+(S.forks.length<2?25:0)?1:0,note=L=>{let w=0;for(const id in L){const q=g(L[id]);if(neu.has(+id)||q>g(alt[id]))w=Math.max(w,q)}return w},st=note(Sim.voraus(J));
+  if(!st)return{st};if(note(Sim.voraus(J,1))>=st)return{st,w:note(Sim.voraus(J,2))<st?'rampe':'stapler'};
+  let b=null,bd=1e9;for(const p of J)if(neu.has(p.id)&&p.art!=='lkw')for(const q of J)if(q.c!==p.c&&q.art===p.art&&Math.abs(q.z-p.z)<bd){bd=Math.abs(q.z-p.z);b=q}
+  return b?{st,w:b.art,um:b.z,wer:Sim.cn(b.c)}:{st,w:J.find(p=>neu.has(p.id)&&p.art!=='lkw')?.art||'rampe'}},
+ /* Zwischenspeicher, gilt bis sich in der Halle etwas ändert oder zehn Spielminuten vergehen */
+ merk(){const g=[Math.floor(S.t/10),S.docks,S.racks.length,S.stage,Object.keys(S.tech).length,S.ev,S.forks.map(f=>f.role).join(),S.veh.length,S.pd.hafen,...S.sites.map((q,i)=>(i===Sim.k?S:q).cons.reduce((a,c)=>a+c.id*7+c.tin+(c.prio?3:0)+c.st.length,0))].join('/'),m=Sim.mk_=Sim.mk_||{};if(!m[Sim.k]||m[Sim.k].g!==g||m[Sim.k].st!==S.st)m[Sim.k]={g,st:S.st};return m[Sim.k]},
+ /* Die eine Prüfung für alle Karten: Lagerplatz, Stapler, Rampe, Landebahn, Gleis und Kai */
+ rat(o){const c=Sim.check(o);if(c.need||c.cap<o.n)return{...c,st:0};const M=Sim.merk();let l=M[o.id];if(!l){l=Sim.last([o]);if(o.via!==undefined&&o.via!==Sim.k){const d=Sim.with(o.via,()=>Sim.last([Sim.dort(o)]));if(d.st>l.st)l=d}M[o.id]=l}return{...c,...l}},
+ /* Wartezeit nach dem Abholtermin je Ursache, für die Meldung bei einer Verspätung */
+ verzug(c,dt){const v=S.veh.find(v=>v.con===c.id&&v.dir===c.st);let w='';if(!v)w=c.st==='transit'||c.via!==undefined?'weg':c.st==='stored'&&c.own?'lkw':'';else if(v.st==='queue')w=v.kind==='lkw'||v.kind==='van'?'rampe':v.kind;else if(v.st==='dock')w=c.full&&c.st==='in'?'platz':'stapler';if(w){c.z=c.z||{};c.z[w]=(c.z[w]||0)+dt}},
+ /* Etwas Ladezeit braucht jeder, erst was darüber hinausgeht, liegt an den Staplern */
+ schuld(c){const z={stapler:0,...c.z};z.stapler=Math.max(1,z.stapler-c.n*Sim.mpp(CARGO[c.k].rack)/2);return Object.keys(z).sort((a,b)=>z[b]-z[a])[0]},
  accept(id){const o=S.offers.find(q=>q.id===id);if(!o)return;const c=Sim.check(o);if(c.need)return'Dafür brauchst du die Videoüberwachung';if(c.cap<o.n)return'So viele Plätze hast du nicht';
   S.offers=S.offers.filter(q=>q!==o);o.st='booked';o.adv=o.shady?0:Math.round(o.pay*.25);if(o.adv)Sim.earn(o.adv,'auftrag');o.own=Sim.wantOwn(o);S.cons.push(o);S.st.acc++;Sim.goals();Sim.emit('accept',o)},
  decline(id){const o=S.offers.find(q=>q.id===id);S.offers=S.offers.filter(q=>q!==o);if(o&&o.shady)Sim.absage()},
@@ -658,7 +708,7 @@ const Sim={
   else{const late=S.t-c.due;c.st='done';
    if(c.shady){Sim.earn(c.pay,'krumm');S.heat+=9;Sim.emit('money',c.pay,v)}
    else if(c.bk)Sim.bdone(c,late,v);
-   else{let p=c.pay-c.adv;if(late>0){p-=c.pay*.4*(S.tech.police?.5:1);Sim.rep(-.12);S.st.late++;Sim.emit('toast',Sim.cn(c)+': verspätet, Abzug in Rechnung gestellt.','bad')}else{Sim.rep(.075);S.st.done++;S.xp[c.client]=(S.xp[c.client]||0)+1;Sim.pcount(c)}
+   else{let p=c.pay-c.adv;if(late>0){p-=c.pay*.4*(S.tech.police?.5:1);Sim.rep(-.12);S.st.late++;Sim.emit('late',Sim.cn(c),late,c.pay*.4*(S.tech.police?.5:1),Sim.schuld(c))}else{Sim.rep(.075);S.st.done++;S.xp[c.client]=(S.xp[c.client]||0)+1;Sim.pcount(c)}
     p=Math.round(p);Sim.earn(p,'auftrag');Sim.emit('money',p,v)}
    if(v.kind==='flug')S.st.luft+=c.n;if(c.kom&&late<=0)S.st.kombi++;
    S.cons=S.cons.filter(q=>q!==c);if(c.fl){v.fl=c.fl;const f=S.fleet.find(q=>q.id===v.own);v.weg=Sim.route2(c.fl.map(q=>q[0]),16.5-3*v.dock,1.4-2.6*(f?f.slot:0),1)}else if(v.own&&!c.bk)Sim.depart(v,c);if(c.fr)Sim.frameStep(c,late<=0)}
@@ -702,7 +752,8 @@ const Sim={
     c.rs=(c.rs||0)+best.sl.length;f.job={v:v.id,con:c.id,dir:'out',rack:best.r.id,sl:best.sl,to:dt,k:best.r.s[best.sl[0]].k};f.st='get';f.path=Sim.route(f,best.t);return}}
   },
  forksStep(sec,dt){const v=Sim.speed(),hand=S.tech.scanner?4:8;
-  for(const f of S.forks){
+  const tg=Math.floor(S.t/DAY),ta=S.t%DAY>=6*H&&S.t%DAY<20*H;for(const f of S.forks){
+   if(ta){if(!f.u||f.u[0]!==tg)f.u=[tg,0,0,f.u&&f.u[2]?f.u[1]/f.u[2]:-1];f.u[2]+=dt;if(f.job)f.u[1]+=dt}
    if(f.w>0){f.w-=dt;if(f.w>0)continue;const j=f.job,r=j&&S.racks.find(q=>q.id===j.rack),c=j&&S.cons.find(q=>q.id===j.con);if(!j||!c){f.job=null;f.load=[];f.st='idle';continue}
     if(f.st==='get'){f.load=j.sl.map(()=>({c:j.con,k:j.k}));if(j.dir==='out'&&r){j.sl.forEach(i=>r.s[i]=null);Sim.emit('rack',r.id)}f.st='put';f.path=Sim.route(f,j.to);if(!f.path.length)f.w=.01;f.lift=0;continue}
     f.load=[];f.lift=0;if(j.dir==='in'){if(r){j.sl.forEach(i=>{if(r.s[i])r.s[i].res=0});Sim.emit('rack',r.id)}}else{c.o+=j.sl.length;c.rs-=j.sl.length}
@@ -752,10 +803,10 @@ const Sim={
    if(S.t>=S.nextOffer){Sim.offer();const base=S.tech.dispo?95:140;S.nextOffer=S.t+rnd(.6,1.4)*base/(1+S.stage*.25)}
    const hr=(S.t%DAY)/H;if(!k&&hr>=12&&S.shd!==d0&&S.t>S.noshady){S.shd=d0;if(Math.random()<(S.cash<2500?.6:.22)&&Sim.cap('regal'))Sim.shady()}
    Sim.nachts();const b=S.offers.length;if(S.offers.some(o=>o.shady&&o.exp<=S.t))Sim.absage();S.offers=S.offers.filter(o=>o.exp>S.t);if(S.offers.length!==b)Sim.emit('ui');
-   for(const c of S.cons.slice()){if(c.st==='booked'&&S.t>=c.tin-34)Sim.spawn(c,'in');else if(c.st==='transit'){if(S.t>=c.arr)Sim.spawn(c,'in',c.trk,1)}
+   for(const c of S.cons.slice()){if(S.t>c.tout-34&&!c.shady&&c.st!=='booked')Sim.verzug(c,dt);if(c.st==='booked'&&S.t>=c.tin-34)Sim.spawn(c,'in');else if(c.st==='transit'){if(S.t>=c.arr)Sim.spawn(c,'in',c.trk,1)}
     else if(c.st==='stored'&&c.via!==undefined)Sim.moveStep(c);
     else if(c.st==='stored'&&S.t>=c.tout-34&&!Sim.innen(c)){
-     if(c.own){const f=Sim.freeTruck(c.n);if(f){f.st='tour';f.back=0;f.to=Sim.cn(c);Sim.spawn(c,'out',f.id)}else if(S.t>c.tout+75){c.own=0}}
+     if(c.own){const f=Sim.freeTruck(c.n);if(f){f.st='tour';f.back=0;f.to=Sim.cn(c);Sim.spawn(c,'out',f.id)}else if(S.t>c.tout-34+15)c.own=0/* kein Lkw da: der Kunde holt selbst ab */}
      else Sim.spawn(c,'out')}}
    if(S.fo&&S.fo.exp<S.t){S.fo=null;Sim.emit('ui')}
    if(Sim.star(1)&&!S.fo&&S.frames.length<3&&S.t>S.nextF){S.nextF=S.t+rnd(1.6,3)*DAY;Sim.frameOffer()}
@@ -1131,7 +1182,7 @@ function draw(sec){frame++;const real=Math.min(sec,.1);
 <script>
 /* ===== Bedienung ===== */
 {
-const VERSION='2.1.5';
+const VERSION='2.1.6';
 const $=q=>document.querySelector(q),KEY='rampe-sued-1';
 const IC={getreide:'M12 21V9M12 9c-3 0-4-2-4-5 3 0 4 2 4 5zM12 9c3 0 4-2 4-5-3 0-4 2-4 5zM12 15c-3 0-5-1-5-5 3 0 5 2 5 5zM12 15c3 0 5-1 5-5-3 0-5 2-5 5z',milch:'M9 3h6M9 3v4l-3 4v10h12V11l-3-4V3M6 14h12',kartoffel:'M5 13c-1-5 4-9 9-8s7 6 5 10-5 5-8 4-5-2-6-6zM10 10h.01M14 12h.01M11 15h.01',kuchen:'M3 20h18M5 20v-7h14v7M5 13c0-4 4-6 7-6s7 2 7 6M12 7V4',keks:'M12 3a9 9 0 100 18 9 9 0 000-18M9 9h.01M14 8h.01M8 14h.01M13 13h.01M16 15h.01',futter:'M7 4h10l-2 4c4 3 4 8 3 12H6C5 16 5 11 9 8z',fluss:'M2 9h6v6H2zM16 9h6v6h-6zM8 12h8M12 9.500l2.500 2.500-2.500 2.500',laden:'M4 10l2-6h12l2 6M4 10v10h16V10M4 10h16M9 20v-6h6v6',muehle:'M5 21l2-11h10l2 11zM12 10l-7-7M12 10l7-7M12 10l-6 5M12 10l6 5',hof:'M3 21V11l9-7 9 7v10zM8 21v-7h8v7M8 14l8 7M16 14l-8 7',back:'M4 11c0-4 4-6 8-6s8 2 8 6c0 1-.6 2-2 2v6H6v-6c-1.4 0-2-1-2-2zM9 9l1.500 2M13 9l1.500 2',box:'M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9',build:'M4 21V4M20 21V4M4 9h16M4 16h16M8 9V5h4v4M13 16v-4h4v4',tech:'M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 100 8 4 4 0 000-8',route:'M6 3v18M18 3v18M12 4v3M12 10.500v3M12 17v3',cash:'M4 20V10M10 20V4M16 20v-7M22 20H2',x:'M6 6l12 12M18 6L6 18',dn:'M6 9l6 6 6-6',menu:'M4 7h16M4 12h16M4 17h16',flag:'M5 21V4h13l-3 4 3 4H5',lkw:'M2 6h12v10H2zM14 10h4l3 3v3h-7M6 19a2 2 0 100-4 2 2 0 000 4M17 19a2 2 0 100-4 2 2 0 000 4',zug:'M6 4h12v12H6zM6 10h12M8 20l2-4M16 20l-2-4',schiff:'M3 14h18l-3 6H6zM7 14V9h9v5M11 9V5',flug:'M3 13l7-2V5a2 2 0 014 0v6l7 2v2l-7-1v4l2 2H8l2-2v-4l-7 1z',map:'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14',van:'M2 7h12l5 4v5H2zM6 19a2 2 0 100-4 2 2 0 000 4M16 19a2 2 0 100-4 2 2 0 000 4',fork:'M4 17V9h6l3 8zM17 5v14h4M7 20a2 2 0 100-4 2 2 0 000 4M12 20a2 2 0 100-4 2 2 0 000 4',star:'M12 2l3 7 7 .6-5.300 4.700L18.400 22 12 17.900 5.600 22l1.700-7.700L2 9.600 9 9z',door:'M4 21V7l8-4 8 4v14M8 21v-9h8v9M8 16h8',hall:'M3 21V9l9-6 9 6v12zM8 21v-7h8v7',rot:'M20 11a8 8 0 10-2 6M20 4v7h-7',plus:'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z',ok:'M5 13l5 5L20 6',cold:'M12 2v20M3 7l18 10M21 7L3 17',haz:'M12 3l10 18H2zM12 10v5M12 18v.100',in:'M12 3v12M7 10l5 5 5-5M4 21h16',out:'M12 15V3M7 8l5-5 5 5M4 21h16'};
 const ic=(n,c='')=>`<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
@@ -1141,7 +1192,7 @@ const hm=t=>{t=Math.round(t);return String(Math.floor(t%DAY/60)).padStart(2,'0')
 const when=t=>{const d=Math.floor(t/DAY)-Math.floor(S.t/DAY);return(d===0?'heute':d===1?'morgen':d<0?'gestern':'Tag '+(Math.floor(t/DAY)+1))+' '+hm(t)};
 const TABS=[['auftraege','Aufträge','box'],['bauen','Bauen','build'],['technik','Technik','tech'],['verkehr','Verkehr','lkw'],['kasse','Kasse','cash']];
 const nm=k=>SITES[k].s,am=k=>k?'am Flughafen':'in Süd',zu=k=>k?'zum Flughafen':'nach Süd';
-let tab=null,sub={auftraege:'neu',bauen:'regale',technik:'Lager',verkehr:'fuhr',kasse:'heute'},open_='',big=false,flt='all',speed=1,play=false,mute=false,down=0,dirty=true,place_=null,fast=1,policeT=0;
+let tab=null,sub={auftraege:'neu',bauen:'regale',technik:'Lager',verkehr:'fuhr',kasse:'heute'},open_='',big=false,flt='all',flt2=0,speed=1,play=false,mute=false,down=0,dirty=true,place_=null,fast=1,policeT=0;
 /* --- Ton --- */
 let ac;const beep=(f,d=.08,v=.05,ty='triangle',w=0)=>{if(mute)return;try{ac=ac||new(window.AudioContext||webkitAudioContext)();if(ac.state==='suspended')ac.resume();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+w;o.type=ty;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}};
 const snd={tap:()=>beep(520,.05,.035),cash:()=>{beep(880,.09,.05);beep(1320,.16,.05,'triangle',.08)},build:()=>{beep(190,.09,.09,'square');beep(140,.12,.07,'square',.07)},no:()=>beep(170,.16,.06,'sawtooth'),goal:()=>[660,880,1100].forEach((f,i)=>beep(f,.18,.05,'triangle',i*.1)),horn:()=>beep(230,.3,.035,'sawtooth')};
@@ -1173,11 +1224,12 @@ Sim.on={ui(){dirty=true},racks(){drawRacks();dirty=true},rack(id){drawRack(id)},
  rank(n){snd.goal();toast('Neuer Rang: '+n,'good');dirty=true},
  goal(g){snd.goal();toast('Ziel geschafft: '+g.n+' (+'+eu(g.r)+')','good');dirty=true},
  knapp(){const d=Math.floor(S.t/DAY);if(knappT===d)return;knappT=d;toast(`Um Mitternacht gehen ${eu(Sim.nachtK().sum)} ab, du hast noch ${eu(S.cash)}.`,'bad','geh:kasse:fix')},
+ late(n,m,p,w){toast(`${n}: ${m<90?Math.ceil(m)+' min':Math.floor(m/H)+' Std. '+Math.round(m%H)+' min'} zu spät, ${GRUND[w][0]}. ${eu(-p)}, -0,1 ★`,'bad','geh:'+GRUND[w][1]);dirty=true},
  krank(f){toast(`${f.name} braucht eine Reparatur, ${eu(Sim.fixCost(f))}.`,'bad','geh:verkehr:fuhr');dirty=true},
  rescue(a){dialog('Die Bank springt ein',`<p>Du warst im Minus. Die Bank überweist dir ${eu(a)} und schreibt sie auf deinen Kredit.${S.mode==='relax'?'':' Ein zweites Mal macht sie das nicht.'}</p>`)},
  raid(f){policeT=4;speed=0;hud();if(S.over)return;dialog('Zugriff!',`<p>Der Fahrer war von der Polizei. Ware beschlagnahmt, ${eu(f)} Strafe, ein Stern weg.</p><p>${S.mode==='relax'?'Die Herren vom Kanal melden sich vorerst nicht mehr.':'Beim nächsten Mal machen sie dir den Laden dicht.'}</p>`)},
  midnight(){save(true);dirty=true;if(S.ev){const e=EVENTS.find(q=>q.id===S.ev);toast(e.n+': '+e.d)}}};
-for(const k of['rescue','raid','goal','toast','shady','midnight','money','dock','frame','home','season','proj','prate','rank','bstill','knapp','krank']){const f=Sim.on[k];Sim.on[k]=(...a)=>{if(play)f(...a)}}
+for(const k of['rescue','raid','goal','toast','shady','midnight','money','dock','frame','home','season','proj','prate','rank','bstill','knapp','krank','late']){const f=Sim.on[k];Sim.on[k]=(...a)=>{if(play)f(...a)}}
 function float(t,x,y,z){const e=document.createElement('div');e.className='fl';e.innerHTML='<span></span>';e.firstChild.textContent=t;const[a,b]=toScr(x,y,z);if(a<-60||b<0||a>innerWidth+60||b>innerHeight)return;e.style.transform=`translate(${a-40}px,${b}px)`;$('#marks').append(e);setTimeout(()=>e.remove(),1900)}
 /* --- Kopf --- */
 let hs='';
@@ -1202,11 +1254,17 @@ const rt=o=>ROUTES[o.route].n+(o.out?' → '+ROUTES[o.out].n:'');
 const card=(id,cls,col,name,tag,pay,z1,z2,go,det,bar='')=>{const op=open_===id;return`<article class="oc ${cls} ${op?'op':''}"><div class="l"><button class="m" data-a="op:${id}" aria-expanded="${op}"><i style="background:${col}"></i><span><span class="n"><b>${name}</b><em>${pay}</em></span><span class="z">${z1}</span><span class="z zt"><span>${z2}</span>${tag?`<small>${tag}</small>`:''}</span></span></button>${go||`<button class="cv" data-a="op:${id}" aria-label="Einzelheiten">${ic('dn')}</button>`}</div>${bar}${op?`<div class="d">${det}</div>`:''}</article>`};
 const wo=()=>S.sites.length>1?nm(Sim.k)+' · ':'';
 const goB=(a,l,dis,mut)=>`<button class="btn ${mut?'':'p'} go" data-a="${a}" ${dis?'disabled':''}>${l}</button>`;
-function offerCard(o){const c=Sim.check(o),cl=CLIENTS.find(q=>q.id===o.client),g=CARGO[o.k],id='o'+o.id,op=open_===id,zt=`${when(o.tin)} bis ${when(o.tout)}`;
+/* Ursachen einer Verspätung und wo man etwas dagegen tun kann */
+const GRUND={stapler:['Stapler überlastet','bauen:stapler'],rampe:['keine Rampe frei','bauen:halle'],lkw:['dein Lkw war noch unterwegs','verkehr:fuhr'],platz:['kein Lagerplatz frei','bauen:regale'],weg:['die Verlagerung kam zu spät','auftraege:lauf'],flug:['Landebahn belegt','auftraege:lauf'],zug:['Gleis belegt','auftraege:lauf'],schiff:['Kai belegt','auftraege:lauf']};
+const PL={lkw:'Rampe',flug:'Landebahn',zug:'Gleis',schiff:'Kai'},eng=c=>!c.st?'':c.w==='rampe'?'Rampe eng':c.w==='stapler'?'Stapler '+(c.st>1?'überlastet':'knapp'):PL[c.w]+' belegt',ertrag=o=>o.pay/o.n/Math.max(.25,(o.tout-o.tin)/DAY);
+/* Reicht die Zeile nicht, rutscht der Grund in die nächste */
+const zs=(a,b)=>`<span class="zs"><span>${a} ·</span>${b}</span>`;
+const kon=c=>c.wer?`<span style="grid-column:1/3">${when(c.um).replace(/^./,q=>q.toUpperCase())} ${c.w==='flug'?'landet':'kommt'} schon ${c.wer}</span>`:'';
+function offerCard(o){const c=(o.shady?Sim.check:Sim.rat)(o),cl=CLIENTS.find(q=>q.id===o.client),g=CARGO[o.k],id='o'+o.id,op=open_===id,zt=`${when(o.tin)} bis ${when(o.tout)}`;
  if(o.shady)return card(id,'sh','#777','Keine Papiere','',eu(o.pay),`${wo()}<strong>${o.n} Kisten</strong> über Nacht`,`<span class="no">Polizei-Risiko ${Sim.risk()} %</span> · Antwort bis ${hm(o.exp)}`,op?'':goB('op:'+id,'Ansehen'),`<div class="g"><span><u>Kommt</u> ${when(o.tin)}</span><span><u>Geht</u> ${when(o.tout)}</span><span class="${c.fits?'':'no'}">${c.fits?'Platz ist da':'Nur '+Math.max(0,c.free)+' Plätze frei'}</span><span style="grid-column:1/3">Wer ablehnt oder nicht antwortet, zahlt 3 Tage lang 10 % seiner Einnahmen.</span></div><div class="a"><button class="btn p f" data-a="acc:${o.id}" ${c.cap<o.n?'disabled':''}>Annehmen</button><button class="btn" data-a="dec:${o.id}">Ablehnen</button></div>`);
- const eng=c.dock!==null&&c.dock>=S.docks,fit=c.need?'<span class="no">Videoüberwachung fehlt</span>':!c.cap?`<span class="no">${KINDS[g.rack].n} fehlt</span>`:!c.fits?`<span class="no">${c.free>0?`nur ${c.free} frei`:'kein Platz'}</span>`:eng?'<span class="warn">Rampe eng</span>':'<span class="ok">passt</span>';
- return card(id,'',cl.col,cl.n,S.proj&&!Sim.pdue()&&PROJ[S.proj.k].m(o)?'Stadt':o.eil?'Eilauftrag':o.kom?'Kombi':o.sea?(o.sea===1?'+35 %':'+20 %'):'',eu(o.pay),`${wo()}<strong>${o.n} × ${g.n}</strong> · ${fit}`,zt,goB('acc:'+o.id,'Annehmen',c.need||c.cap<o.n,!c.fits),`<div class="g"><span><u>Weg</u> ${rt(o)}</span><span><u>Sofort</u> ${eu(o.pay*.25)}</span><span><u>Lager</u> ${Math.max(0,c.free)} Plätze frei</span><span><u>Rampe</u> ${c.dock===null?'nicht nötig':eng?'wird eng':'frei'}</span>${o.kom?`<span style="grid-column:1/3">Kommt ${am(Sim.k)} an, geht ${am(o.via)} raus</span>`:''}${o.sea?`<span style="grid-column:1/3">${o.sea===1?'Saison: zahlt 35 % mehr':'Vorsaison: lagert lange, zahlt 20 % mehr'}</span>`:''}</div><div class="a"><button class="btn f" data-a="dec:${o.id}">Ablehnen</button></div>`)}
-function frameCard(f){const c=Sim.checkFrame(f),cl=CLIENTS.find(q=>q.id===f.client),id='f'+Sim.k,op=open_===id;return card(id,'',cl.col,cl.n,'Großvertrag',eu(f.each*f.count+f.bonus),`${wo()}<strong>${f.count} × ${f.n} ${CARGO[f.k].n}</strong> · <span class="${c.fits?'ok':'no'}">${c.fits?'passt':`nur ${Math.max(0,c.free)} frei`}</span>`,`alle ${f.gap} Tage ab ${when(f.t0)}`,op?'':goB('op:'+id,'Ansehen'),`<div class="g"><span><u>Pro Lieferung</u> ${eu(f.each)}</span><span><u>Prämie</u> ${eu(f.bonus)}</span><span style="grid-column:1/3"><u>Weg</u> ${ROUTES[f.route].n}</span><span style="grid-column:1/3"><u>Bei zwei Verspätungen kündigt der Kunde.</u></span></div><div class="a"><button class="btn p f" data-a="facc:${Sim.k}" ${c.cap<f.n?'disabled':''}>Vertrag schließen</button><button class="btn" data-a="fdec:${Sim.k}">Ablehnen</button></div>`)}
+ const vi=Sim.vk(o,'in'),vo=o.via===undefined?Sim.vk(o,'out'):'lkw',pk=c.w&&PL[c.w]?c.w:vi!=='lkw'?vi:vo,fit=c.need?'<span class="no">Videoüberwachung fehlt</span>':!c.cap?`<span class="no">${KINDS[g.rack].n} fehlt</span>`:!c.fits?`<span class="no">${c.free>0?`nur ${c.free} frei`:'kein Platz'}</span>`:c.st?`<span class="warn">${eng(c)}</span>`:'<span class="ok">passt</span>';
+ return card(id,'',cl.col,cl.n,S.proj&&!Sim.pdue()&&PROJ[S.proj.k].m(o)?'Stadt':o.eil?'Eilauftrag':o.kom?'Kombi':o.sea?(o.sea===1?'+35 %':'+20 %'):'',eu(o.pay),zs(`${wo()}<strong>${o.n} × ${g.n}</strong>`,fit),flt2&&!op?`${eu(ertrag(o))} je Platz und Tag`:zt,goB('acc:'+o.id,'Annehmen',c.need||c.cap<o.n,!c.fits||c.st>1),`<div class="g"><span><u>Weg</u> ${rt(o)}</span><span><u>Sofort</u> ${eu(o.pay*.25)}</span><span><u>Lager</u> ${Math.max(0,c.free)} Plätze frei</span><span><u>Stapler</u> ${c.w==='stapler'?c.st>1?'überlastet':'knapp':'frei'}</span><span><u>${PL[pk]}</u> ${c.w==='rampe'?'wird eng':c.w===pk?'belegt':'frei'}</span><span><u>Ertrag</u> ${eu(ertrag(o))} je Platz und Tag</span>${kon(c)}${o.kom?`<span style="grid-column:1/3">Kommt ${am(Sim.k)} an, geht ${am(o.via)} raus</span>`:''}${o.sea?`<span style="grid-column:1/3">${o.sea===1?'Saison: zahlt 35 % mehr':'Vorsaison: lagert lange, zahlt 20 % mehr'}</span>`:''}</div><div class="a"><button class="btn f" data-a="dec:${o.id}">Ablehnen</button></div>`)}
+function frameCard(f){const c=Sim.ratFrame(f),cl=CLIENTS.find(q=>q.id===f.client),id='f'+Sim.k,op=open_===id;return card(id,'',cl.col,cl.n,'Großvertrag',eu(f.each*f.count+f.bonus),zs(`${wo()}<strong>${f.count} × ${f.n} ${CARGO[f.k].n}</strong>`,`<span class="${!c.fits?'no':c.st?'warn':'ok'}">${!c.fits?`nur ${Math.max(0,c.free)} frei`:eng(c)||'passt'}</span>`),`alle ${f.gap} Tage ab ${when(f.t0)}`,op?'':goB('op:'+id,'Ansehen'),`<div class="g"><span><u>Pro Lieferung</u> ${eu(f.each)}</span><span><u>Prämie</u> ${eu(f.bonus)}</span><span style="grid-column:1/3"><u>Weg</u> ${ROUTES[f.route].n}</span>${kon(c)}<span style="grid-column:1/3"><u>Bei zwei Verspätungen kündigt der Kunde.</u></span></div><div class="a"><button class="btn p f" data-a="facc:${Sim.k}" ${c.cap<f.n?'disabled':''}>Vertrag schließen</button><button class="btn" data-a="fdec:${Sim.k}">Ablehnen</button></div>`)}
 function conCard(c){const fr=c.fr&&S.frames.find(q=>q.id===c.fr);const cl=CLIENTS.find(q=>q.id===c.client),g=CARGO[c.k],bk=c.st==='booked',late=S.t>c.due;const inn=c.st==='in'?S.racks.reduce((a,r)=>a+r.s.filter(q=>q&&q.c===c.id&&!q.res).length,0):0;const w=S.veh.find(v=>v.con===c.id&&v.st==='queue');
  const st=c.st==='transit'?`Unterwegs hierher, kommt ${when(c.arr)}`:c.st==='stored'&&c.via!==undefined?`Eingelagert, muss bis ${when(c.tout)} ${zu(c.via)}`:w===0?'':bk?`Kommt ${when(c.tin)}`:c.st==='in'?(w?'Wartet auf eine Rampe':c.full?'Kein Platz im Lager':`Wird entladen, ${inn}/${c.n}`):c.st==='stored'?`Eingelagert, geht ${when(c.tout)}`:(w?'Wartet auf eine Rampe':`Wird beladen, ${c.o}/${c.n}`);
  const pr=c.st==='in'?inn/c.n:c.st==='out'?c.o/c.n:0;
@@ -1322,13 +1380,13 @@ const V={
    tog_('',Sim.sl('mehl')||Sim.sl('milch')?'Zukaufen, wenn etwas fehlt':'Mehl selbst nachbestellen',`Mehl ${eu(MEHL)}${mi&&!Sim.sl('milch')?`, Milch ${eu(MILCH)}`:''} je Palette`,B.auto,'bauto')+`<div class="qb"><button class="btn f" data-a="beil" ${eil?'disabled':''}>${eil?'Mehl ist unterwegs':'Mehl eilig holen, '+eu(Sim.eilN()*EILMEHL)}</button></div>${WEGE(L)}<p class="hint" style="color:var(--mut)">${L?`Stufe ${B.st+1} hat ${SLOT[B.st]} Öfen. `:''}Eilig kostet Mehl ${eu(EILMEHL)} statt ${eu(MEHL)} je Palette, ist aber in einer Stunde da.</p>`},
  auftraege(){const two=S.sites.length>1,use=k=>!two||flt==='all'||+flt===k;
   const con=all(k=>{const sn={};return S.cons.slice().sort((a,b)=>a.tin-b.tin).filter(c=>{if(!c.fr||c.st!=='booked')return true;if(sn[c.fr])return false;return sn[c.fr]=1}).map(c=>({k,t:c.st==='booked'?c.tin:c.due,h:conCard(c)}))}).sort((a,b)=>a.t-b.t);
-  const off=all(k=>[...(S.fo?[{k,t:-1,h:frameCard(S.fo)}]:[]),...S.offers.map(o=>({k,t:o.shady?-2:o.tin,h:offerCard(o)}))]).sort((a,b)=>a.t-b.t);
+  const off=all(k=>[...(S.fo?[{k,t:-1,h:frameCard(S.fo)}]:[]),...S.offers.map(o=>({k,t:o.shady?-2:o.tin,h:offerCard(o),e:o.shady?1e9:ertrag(o)}))]).sort((a,b)=>flt2&&a.e&&b.e?b.e-a.e:a.t-b.t);
   const l=(sub.auftraege==='neu'?off:con),v=l.filter(q=>use(q.k));
-  return(two?`<div class="flt">${[['all','Alle'],['0','Süd'],['1','Flughafen']].map(([i,n])=>`<button data-a="flt:${i}" class="${flt===i?'on':''}">${n} ${i==='all'?'':l.filter(q=>q.k===+i).length}</button>`).join('')}</div>`:'')+(v.map(q=>q.h).join('')||(sub.auftraege==='neu'?'<p>Gerade ruft niemand an. Lass die Zeit laufen, die nächsten Kunden melden sich in ein paar Stunden.</p>':'<p>Noch nichts angenommen. Such dir unter Anfragen einen Auftrag aus, der passt.</p>'))},
+  const so=sub.auftraege==='neu'&&off.length>2;return(two||so?`<div class="flt">${two?'':`<button data-a="sort:0" class="${flt2?'':'on'}">Nach Ankunft</button><button data-a="sort:1" class="${flt2?'on':''}">Nach Ertrag</button>`}${two?[['all','Alle'],['0','Süd'],['1','Flughafen']].map(([i,n])=>`<button data-a="flt:${i}" class="${flt===i?'on':''}">${n} ${i==='all'?'':l.filter(q=>q.k===+i).length}</button>`).join(''):''}${two&&so?`<button data-a="sort:${flt2?0:1}" class="so ${flt2?'on':''}" aria-label="Nach Ertrag je Platz und Tag sortieren" aria-pressed="${!!flt2}">Ertrag</button>`:''}</div>`:'')+(v.map(q=>q.h).join('')||(sub.auftraege==='neu'?'<p>Gerade ruft niemand an. Lass die Zeit laufen, die nächsten Kunden melden sich in ein paar Stunden.</p>':'<p>Noch nichts angenommen. Such dir unter Anfragen einen Auftrag aus, der passt.</p>'))},
  bauen(){const u=k=>{const c=Sim.cap(k);if(!c)return'';const b=S.racks.filter(r=>r.kind===k).reduce((a,r)=>a+r.s.filter(Boolean).length,0);return` · ${b}/${c} belegt`};
   const two=S.sites.length>1;const T=sub.bauen;if(T==='regale')return(two?`<p class="hint">Neue Regale kommen in die Halle, die du im Bild hast: <b>${nm(Sim.k)}</b></p>`:'')+Object.entries(KINDS).map(([k,v])=>item({regal:'build',block:'box',kuehl:'cold',gefahr:'haz'}[k],v.n,`${v.for}. ${v.cap+(k==='regal'&&S.tech.hoch?2:0)} Plätze${u(k)}`,buy('place:'+k,v.cost))).join('')+`<p style="color:var(--mut);font-weight:500">Tippe ein Regal in der Halle an, um es zu versetzen oder zu verkaufen.</p>`;
   return all(k=>{const st=STAGES[S.stage+1];return[(two?`<h3>${ic(k?'flug':'hall')} ${nm(k)}</h3>`:'')+
-   (T==='stapler'?item('fork',`Stapler (${S.forks.length})`,'Kostet 85 € Lohn am Tag. Mehr Stapler, schnellere Rampen.',S.forks.length>=[3,5,8,12][S.stage]?`<button class="btn" disabled>${st?'Halle zu klein':'Maximum'}</button>`:buy('fork:'+k,Sim.forkCost())):
+   (T==='stapler'?item('fork',`Stapler (${S.forks.length})`,(b=>b?`${b.d} tagsüber zu ${Math.round(b.p*100)} % beschäftigt.${b.p>.8?' Mehr Stapler helfen gegen Verspätungen.':''} Kostet 85 € Lohn am Tag.`:'Kostet 85 € Lohn am Tag. Mehr Stapler, schnellere Rampen.')(Sim.busy()),S.forks.length>=[3,5,8,12][S.stage]?`<button class="btn" disabled>${st?'Halle zu klein':'Maximum'}</button>`:buy('fork:'+k,Sim.forkCost())):
    item('door',`Lkw-Rampe (${S.docks})`,'Jede Rampe fertigt einen Lkw gleichzeitig ab.',S.docks>=DOCKMAX[S.stage]?`<button class="btn" disabled>${st?'Halle zu klein':'Maximum'}</button>`:buy('dock:'+k,Sim.dockCost()))+
    (st?item('hall',st.n,`${st.w} × ${st.d} Felder, bis ${DOCKMAX[S.stage+1]} Rampen. Miete ${eu(st.rent*(k?2.5:1))} am Tag.${leih(Sim.stCost(S.stage+1))}`,buy('expand:'+k,Sim.stCost(S.stage+1))):item('hall',STAGES[S.stage].n,'Du hast schon die größte Halle.','<span class="ok">Maximum</span>')))]}).join('')+
   (T!=='stapler'?'':`<h3>Wer macht was?</h3><p style="margin:0 0 4px;color:var(--mut);font-weight:500">Teile Stapler fest ein, wenn sich Ein- und Auslagern in die Quere kommen.</p>`+all(k=>S.forks.map((f,i)=>`<div class="it" style="padding:5px 0"><div><b>${two?nm(k)+' ':'Stapler '}${i+1}</b></div>${[['all','Alles'],['in','Rein'],['out','Raus']].map(([r,l])=>`<button class="btn ${f.role===r?'on':''}" data-a="role:${k}:${i}:${r}">${l}</button>`).join('')}</div>`)).join(''))},
@@ -1379,7 +1437,7 @@ function start(s,mode){let up=0;if(s)up=Sim.load(s);else Sim.fresh(mode);cl=null
  else if(up===7)dialog('Neu: Eigene Filialen',FNEU+(S.bk?'':'<p>Dafür brauchst du zuerst eine Bäckerei.</p>')+'<p>Dein Spielstand läuft einfach weiter.</p>','Weiter',null,`<button class="btn d" data-a="${S.bk?'fneu':'bneu'}">${S.bk?'Ersten Laden':'Grundstück'} ansehen</button>`);
  else if(up)dialog('Neu in Version 1.3','<p><b>Eine Karte:</b> Süd und Flughafen liegen jetzt an derselben Straße. Wisch einfach hinüber oder tippe oben auf einen Standort. Das Kartensymbol zeigt beide.</p><p><b>Eine Auftragsliste:</b> Alle Anfragen stehen zusammen und lassen sich nach Standort filtern.</p>'+(up===3?'<p>Dein Spielstand läuft einfach weiter.</p>':''));
  if(up&&up<3)dialog('Neu im Spiel','<p><b>Zweiter Standort:</b> Unter Verkehr, Standorte eröffnest du eine Halle am Flughafen. Dort landen Frachtflugzeuge.</p><p><b>Verlagern:</b> Du schickst Ware per Lkw von einer Halle in die andere. Kombi-Aufträge leben davon und zahlen extra.</p>'+(up===1?'<p><b>Außerdem:</b> eigene Lkw, Großverträge und Saisongeschäft.</p>':'')+'<p>Dein Spielstand läuft einfach weiter.</p>');
- if(!s)dialog('Dein erster Tag','<p>Unter <b>Aufträge</b> warten Kunden. Der Zettel sagt dir, ob die Ware ins Lager passt und ob eine Rampe frei ist.</p><p>Lkw kommen und gehen von selbst, die Stapler auch. Du entscheidest, was rein darf und wo die Regale stehen.</p>','Aufträge ansehen',()=>{tab='auftraege';sheet();hud()})}
+ if(!s)dialog('Dein erster Tag','<p>Unter <b>Aufträge</b> warten Kunden. Der Zettel sagt dir, ob Lagerplatz, Stapler und Rampe reichen.</p><p>Lkw kommen und gehen von selbst, die Stapler auch. Du entscheidest, was rein darf und wo die Regale stehen.</p>','Aufträge ansehen',()=>{tab='auftraege';sheet();hud()})}
 /* --- Bauen --- */
 function startPlace(kind,mv){const h=Sim.hall();place_={kind,mv,k:Sim.k,r:mv?mv.r:0,x:0,z:0};tab=null;sheet();if(mv){place_.x=mv.x;place_.z=mv.z;rackG[mv.id].visible=false}else{let b=null,bd=1e9;for(const r of[0,1])for(let z=h.z0;z<GD;z++)for(let x=h.x0;x<GW;x++)if(!Sim.canPlace(kind,x,z,r)){const d=(r?6:0)+Math.hypot(x+OX*Sim.k-view.x+1,z-view.z+3)-(nbr(x,z,r)?3:0);if(d<bd){bd=d;b=[x,z,r]}}if(b)[place_.x,place_.z,place_.r]=b;else{place_.x=h.x0+2;place_.z=h.z0+2}}if(view.h>24||Math.abs(view.x-OX*Sim.k-9)>14)fly(...at(Sim.k),Math.min(view.h,15.5));ghostUp()}
 const nbr=(x,z,r)=>S.racks.some(q=>q.r===r&&(r?q.x===x&&Math.abs(q.z-z)===2:q.z===z&&Math.abs(q.x-x)===2));
@@ -1415,7 +1473,7 @@ const A={
  beil(){if(!say(Sim.eilMehl()))snd.cash();sheet();hud()},bauto(){S.bk.auto=S.bk.auto?0:1;sheet()},
  ppay(){if(!say(Sim.payProj()))snd.build();sheet();hud()},pstart(k){if(!say(Sim.payProj(k))){snd.goal();A.pmap(k)}sheet();hud()},pmap(k){stopPlace();big=false;fly(PROJ[k].x,PROJ[k].z+({volks:5,hafen:-3}[k]??3),k==='bahn2'?17:13);sheet()},pgo(){closeM();dlgCb=null;tab='verkehr';sub.verkehr='stadt';$('#body').scrollTop=0;sheet();hud()},
  site(k){k=+k;if(k>=S.sites.length)return;stopPlace();Sim.view(k);fly(...at(k),wide()?15.5:10.5);dirty=true;hud()},
- map(){S.neu.k=1;stopPlace();fly(OX/2+1,17,clamp(32/Math.min(1.4,innerWidth/innerHeight),29,72));hud()},flt(f){flt=f;$('#body').scrollTop=0;sheet()},
+ map(){S.neu.k=1;stopPlace();fly(OX/2+1,17,clamp(32/Math.min(1.4,innerWidth/innerHeight),29,72));hud()},flt(f){flt=f;$('#body').scrollTop=0;sheet()},sort(v){flt2=+v;$('#body').scrollTop=0;sheet()},
  bsite(){if(say(Sim.buySite()))return;snd.goal();tab=null;sheet();buildStatic();Sim.with(1,drawRacks);A.site(1);dialog('Willkommen am Flughafen','<p>Deine zweite Halle steht ein Stück weiter an derselben Straße. Wisch hinüber oder tippe oben auf einen Standort.</p><p>Stell zuerst Regale für die Ware auf, die hier gefragt ist: Kühlware und Elektronik fliegen am liebsten.</p>','Aufträge ansehen',()=>{tab='auftraege';sub.auftraege='neu';sheet();hud()})},
  amove(){S.autoMove=S.autoMove?0:1;sheet()},move(i){if(!say(atC(i,()=>Sim.move(+i))))toast('Wird zum Verladen vorbereitet.');sheet()},
  facc(k){const c=Sim.with(+k,()=>S.fo&&{n:S.fo.n,...Sim.checkFrame(S.fo)});if(c&&!c.fits&&c.cap>=c.n)return eng_(c.n-Math.max(0,c.free),'facc2:'+k);A.facc2(k)},
